@@ -11,30 +11,29 @@ Sebelum melakukan tindakan atau mengeksekusi perintah apa pun, Anda WAJIB mematu
 - Pastikan working directory Anda berada di: `C:\Projects\Projek-akhir`
 - JANGAN membuat folder baru, JANGAN membuat repository Git baru, JANGAN menyalin project, dan JANGAN mengubah nama folder `Projek-akhir`.
 - JANGAN membaca atau mengekspos isi file `.env` atau kredensial rahasia.
+- JANGAN melakukan git push ke GitHub tanpa instruksi eksplisit pengguna.
 
-### 2. Baca Dokumentasi Konteks (Progressive Disclosure)
-Sistem dokumentasi context engineering telah diperbarui dan distandarkan di folder `docs/agent-context/`.
-- **Langkah 1:** BACA `docs/agent-context/START_HERE.md` terlebih dahulu untuk orientasi awal.
-- **Langkah 2:** BACA `docs/agent-context/CURRENT_STATE.md` untuk memahami kondisi aktual sistem (status Git yang hilang, CLI PHP 8.2 XAMPP vs 8.4 WinGet, baseline Laravel 12.70.2, dan akar masalah `is_readable` PHPUnit).
-- **Langkah 3:** BACA `docs/agent-context/NEXT_TASK.md` untuk mengetahui tugas spesifik yang harus diselesaikan saat ini.
-- Baca dokumen lain (`TECHNICAL_DECISIONS.md`, `BUSINESS_RULES.md`, `ROADMAP.md`, `OPEN_ISSUES.md`) hanya ketika relevan dengan tugas Anda guna menghemat token.
+### 2. Status Terkini Project
+- **Tahap 1 — System Foundation TELAH SELESAI**:
+  - Autentikasi sesi bendahara tunggal (`AuthController`, form login, logout) aktif.
+  - Layout aplikasi responsif (`layouts/app.blade.php`, `layouts/guest.blade.php`, sidebar, navbar) aktif.
+  - Dashboard operasional awal aktif.
+  - Tailwind CSS 4 terkompilasi bersih via Vite.
+  - 10 test suite (29 assertions) lulus 100% via `tests/runner.php`.
+- **Teknologi Aktif**: PHP 8.2.12 (XAMPP), Laravel 12.70.2, MySQL XAMPP (`koperasi_ops`), Tailwind CSS 4. Livewire ditunda.
+- **Tahap Berikutnya**: **Phase 2 — Master Data** (menunggu review pengguna).
 
-### 3. Batasan & Aturan Ketat Pengembangan
-- **Status Kesiapan Handover Saat Ini:** `PARTIAL / CONDITIONAL READY (Siap Bersyarat)`. Ada pra-syarat teknis (Git, CLI PHP, dan review migrasi) yang wajib diselesaikan sebelum implementasi kode.
-- **JANGAN** menjalankan `git init` atau `git commit` tanpa izin eksplisit pengguna (folder `.git` saat ini tidak ada di direktori aktif).
-- **JANGAN** mengubah versi framework atau mengedit `composer.json` sebelum mengajukan *Implementation Plan* terperinci dan disetujui pengguna.
-- **JANGAN** menambahkan modul di luar roadmap resmi 10 fase (misalnya dilarang menambahkan modul Simpan Pinjam).
-- **JANGAN** menganggap rekomendasi arsitektur PRD (seperti Action Classes, ledger stok, snapshot harga) sebagai keputusan resmi (DECIDED) sebelum pengguna memberikan persetujuan eksplisit (saat ini berstatus PROPOSED).
-- **JANGAN** mengarang aturan bisnis. Pisahkan dengan tegas antara fakta dokumen (VERIFIED) dengan ketidakpastian (TBD).
+### 3. Baca Dokumentasi Konteks (Progressive Disclosure)
+- **Langkah 1:** BACA `docs/agent-context/START_HERE.md` untuk orientasi awal.
+- **Langkah 2:** BACA `docs/agent-context/CURRENT_STATE.md` untuk memahami hasil implementasi Tahap 1.
+- **Langkah 3:** BACA `docs/agent-context/NEXT_TASK.md` untuk mengetahui rencana Phase 2.
+- Baca dokumen lain (`TECHNICAL_DECISIONS.md`, `BUSINESS_RULES.md`, `ROADMAP.md`, `OPEN_ISSUES.md`) hanya ketika relevan.
 
-### 4. Tugas Anda Saat Ini
-Buka dan ikuti instruksi pada:
-`docs/agent-context/NEXT_TASK.md`
+### 4. Batasan & Aturan Ketat Pengembangan
+- **JANGAN** menjalankan perintah destruktif seperti `migrate:fresh` atau `db:wipe`.
+- **JANGAN** mengubah versi Laravel atau dependensi tanpa persetujuan pengguna.
+- **JANGAN** membuat fitur di luar fase yang sedang dikerjakan.
+- **JANGAN** mengarang aturan bisnis. Pisahkan fakta dokumen (VERIFIED) dengan ketidakpastian (TBD).
 
-Tugas Anda berfokus pada:
-1. Mengonfirmasi keputusan pengguna mengenai opsi status Git repository.
-2. Membahas penataan environment CLI PHP terminal bersama pengguna.
-3. Melakukan evaluasi dry-run kompatibilitas paket Laravel 13 & Livewire 4, lalu menyusun Implementation Plan migrasi tanpa mengeksekusi perubahan kode.
-
-Silakan mulai dengan membaca `docs/agent-context/START_HERE.md`, laporkan konfirmasi bahwa Anda telah memahaminya, dan sebutkan langkah pertama yang akan Anda jalankan.
+Silakan mulai dengan membaca `docs/agent-context/START_HERE.md`, laporkan konfirmasi pemahaman Anda, dan tunggu arahan pengguna untuk memulai Phase 2.
 ```

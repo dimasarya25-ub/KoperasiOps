@@ -1,6 +1,6 @@
 # NEXT TASK — Panduan Tugas Berikutnya KoperasiOps
 
-> **Status Dokumen:** Actionable Handover Task (Audit Koreksi)  
+> **Status Dokumen:** Actionable Handover Task (Persiapan Tahap 2: Master Data)  
 > **Terakhir Diperbarui:** 15 November 2026  
 > **Target Pelaksana:** Agent / Pengembang berikutnya yang melanjutkan sesi ini.
 
@@ -8,88 +8,71 @@
 
 ## 1. Terakhir Berhenti di Mana?
 
-Tahap **Koreksi Context Engineering & Knowledge Base** telah selesai.
-- Verifikasi Git selesai: Folder `.git` terbukti tidak ada di folder aktif, folder induk, maupun subdirektori.
-- Investigasi PHPUnit selesai: Terbukti file `vendor/autoload.php` utuh dan readable via `fopen`/`include`, kegagalan runner PHPUnit bersumber dari Win32 `AccessCheck()` / guard `is_readable()` di sandbox Windows.
-- Audit keputusan teknis selesai: Rekomendasi arsitektur (Action classes, ledger, snapshot harga, transaksi DB) telah disesuaikan statusnya menjadi **PROPOSED**.
-- Roadmap telah diselaraskan ke **10 Fase Resmi** tanpa penambahan scope Simpan Pinjam.
-- Status kesiapan handover: **PARTIAL / CONDITIONAL READY (Siap Bersyarat)**.
-- **Tidak ada perubahan pada source code aplikasi, dependensi, atau basis data.**
+Pekerjaan **Tahap 1 — System Foundation** telah selesai 100% dan teruji:
+- Autentikasi sesi bendahara tunggal (`AuthController`, form login, proteksi rute, dan logout) telah aktif.
+- Layouts responsif (`layouts/app.blade.php`, `layouts/guest.blade.php`, sidebar, navbar) telah terpasang.
+- Dashboard awal (`dashboard.blade.php`) dengan kartu metrik placeholder telah terpasang.
+- Asset frontend Tailwind CSS 4 berhasil dikompilasi via Vite (`public/build/`).
+- 10 test (29 assertions) pada test suite lulus 100% via `tests/runner.php`.
+- **Tidak ada push ke GitHub yang dilakukan tanpa izin.**
 
 ---
 
 ## 2. Tujuan Pekerjaan Berikutnya
 
-Menyelesaikan **Pra-Syarat Phase 1 (System Foundation)** sebelum pengerjaan kode/fitur dimulai:
+Melangkah ke **Phase 2 — Master Data** setelah review dan persetujuan pengguna:
 
-1. **Resolusi Keputusan Git Repository:** Meminta keputusan pengguna apakah mengizinkan inisialisasi Git baru (`git init`) di `C:\Projects\Projek-akhir`, atau pengguna ingin menyalin folder `.git` asli dari lokasi OneDrive.
-2. **Penentuan Strategi CLI PHP:** Menentukan bersama pengguna apakah urutan PATH Windows akan disesuaikan ke PHP 8.4 WinGet, atau agen tetap memanggil biner PHP 8.4 secara eksplisit via full path.
-3. **Penyusunan Implementation Plan Migrasi Laravel 13 & Livewire 4:** Melakukan simulasi dry-run ketersediaan paket via Composer tanpa mengubah file, menyusun draf rencana kerja migrasi, dan mengajukannya untuk di-review pengguna.
+1. **Perancangan Skema Database Master Data:**
+   - Tabel `categories` (Kategori produk/barang).
+   - Tabel `units` (Satuan barang: pcs, dus, galon, rim, pack).
+   - Tabel `products` (Produk barang fisik ber-inventori vs layanan jasa seperti fotocopy).
+   - Tabel `branches` (Cabang/Kantor BNI, misal: BNI KCU Tulungagung).
+   - Tabel `departments` / `work_units` (Unit kerja BNI, misal: Frontliner, PMC 1, PMC 2).
+2. **Penyusunan Migration & Model Eloquent:**
+   - Relasi antar model, validasi data, dan soft deletes untuk mencegah rusaknya relasi historis.
+3. **Penyusunan Antarmuka CRUD:**
+   - Halaman daftar, form tambah, dan edit master data di dalam shell layout aplikasi.
+4. **Seeding Master Data Awal:**
+   - Data referensi awal non-sensitif berbasis dokumen stakeholder.
 
 ---
 
-## 3. Langkah Kerja yang Harus Dijalankan
+## 3. Langkah Kerja yang Harus Dijalankan (Saat Phase 2 Disetujui)
 
-### Langkah 1: Pengambilan Keputusan Git Bersama Pengguna
-- Sajikan hasil temuan investigasi Git kepada pengguna.
-- Tanyakan opsi yang dipilih:
-  - **Opsi A:** Menjalankan `git init` baru di `C:\Projects\Projek-akhir` dan membuat baseline commit awal.
-  - **Opsi B:** Pengguna menyalin folder `.git` dari lokasi OneDrive asli ke `C:\Projects\Projek-akhir`.
-- **JALANKAN `git init` HANYA JIKA PENGGUNA MEMILIH OPSI A SECARA EKSPLISIT.**
+### Langkah 1: Pengajuan Implementation Plan Phase 2
+- Ajukan rancangan skema tabel dan kolom master data kepada pengguna untuk ditinjau.
+- Tunggu konfirmasi penamaan kolom dan relasi.
 
-### Langkah 2: Evaluasi Ketersediaan Paket Laravel 13 & Livewire 4 (Dry-Run Read-Only)
-- Periksa versi paket yang tersedia di Packagist menggunakan biner PHP 8.4 WinGet:
+### Langkah 2: Pembuatan Migration & Model
+- Jalankan artisan make model/migration untuk masing-masing entitas:
   ```powershell
-  & "C:\Users\hp victus\AppData\Local\Microsoft\WinGet\Packages\PHP.PHP.8.4_Microsoft.Winget.Source_8wekyb3d8bbwe\php.exe" "C:\ProgramData\ComposerSetup\bin\composer.phar" show "laravel/framework" --all
-  & "C:\Users\hp victus\AppData\Local\Microsoft\WinGet\Packages\PHP.PHP.8.4_Microsoft.Winget.Source_8wekyb3d8bbwe\php.exe" "C:\ProgramData\ComposerSetup\bin\composer.phar" show "livewire/livewire" --all
+  php artisan make:model Category -m
+  php artisan make:model Unit -m
+  php artisan make:model Product -m
+  php artisan make:model Branch -m
+  php artisan make:model WorkUnit -m
   ```
-- Evaluasi apakah Laravel 13 dan Livewire 4 sudah berstatus rilis stabil publik.
-- Jika masih berstatus dev/alpha, rekomendasikan kepada pengguna untuk tetap menggunakan baseline stabil **Laravel 12.70.2** dan **Livewire 3** untuk pengembangan fitur Phase 1 s/d 9.
 
-### Langkah 3: Penyusunan Dokumen "Implementation Plan Migrasi"
-- Susun draf rencana kerja terperinci di `docs/agent-context/` yang memuat:
-  - Analisis kompatibilitas dependensi.
-  - Dampak terhadap file `composer.json` dan `package.json`.
-  - Prosedur mitigasi / rollback.
-  - Skenario pengujian post-migrasi.
-- **BERHENTI DAN AJUKAN IMPLEMENTATION PLAN KEPADA PENGGUNA UNTUK PERSETUJUAN.**
+### Langkah 3: Eksekusi Migrasi & Controller CRUD
+- Susun form request validasi dan controller terkait.
+- Buat views master data di `resources/views/master/`.
+
+### Langkah 4: Pengujian & Dokumentasi
+- Buat feature test pengujian validasi dan penyimpanan master data.
+- Perbarui dokumentasi di `docs/agent-context/`.
 
 ---
 
-## 4. File yang Kemungkinan Terdampak
-
-- `docs/agent-context/CURRENT_STATE.md` (Update status Git dan CLI PHP setelah diputuskan).
-- `docs/agent-context/OPEN_ISSUES.md` (Update status ISSUE-01 dan ISSUE-02).
-- `docs/agent-context/SESSION_HISTORY.md` (Pencatatan keputusan pengguna).
-- `.git/` (Hanya jika pengguna menyetujui `git init`).
-- *Catatan:* File kode di `app/`, `database/`, `routes/`, atau `resources/` **TIDAK BOLEH** diubah pada tahap pra-syarat ini.
-
----
-
-## 5. Kriteria Selesai (Definition of Done Tugas Ini)
-
-1. [ ] Pengguna telah menetapkan keputusan resmi terkait status Git repository.
-2. [ ] Kesepakatan strategi eksekusi CLI PHP 8.4 telah tercapai.
-3. [ ] Hasil evaluasi ketersediaan paket Laravel 13 dan Livewire 4 telah dilaporkan.
-4. [ ] Dokumen Implementation Plan migrasi telah diajukan kepada pengguna.
-5. [ ] Dokumentasi di `docs/agent-context/` telah diperbarui mencerminkan keputusan pengguna.
-
----
-
-## 6. Apa yang DILARANG Dilakukan?
+## 4. Apa yang DILARANG Dilakukan?
 
 > [!CAUTION]
-> 1. **Dilarang** menjalankan `git init` atau `git commit` tanpa persetujuan eksplisit pengguna.
-> 2. **Dilarang** mengedit `composer.json` atau mengeksekusi `composer update` sebelum rencana migrasi disetujui pengguna.
-> 3. **Dilarang** membuat tabel migrasi database atau mengubah source code di `app/`.
-> 4. **Dilarang** membaca atau mengekspos kredensial dari `.env`.
-> 5. **Dilarang** menambahkan modul baru di luar roadmap resmi (seperti modul Simpan Pinjam).
+> 1. **Dilarang** memulai implementasi Phase 2 sebelum Phase 1 direview dan disetujui pengguna.
+> 2. **Dilarang** menjalankan perintah destruktif seperti `migrate:fresh` atau `db:wipe`.
+> 3. **Dilarang** melakukan `git push` ke GitHub tanpa instruksi eksplisit pengguna.
+> 4. **Dilarang** memasukkan data sensitif stakeholder (rekening riil, nama pejabat asli) ke seeder master data.
 
 ---
 
-## 7. Kapan Harus Berhenti & Meminta Review Pengguna?
+## 5. Kapan Harus Berhenti & Meminta Review Pengguna?
 
-Agent wajib berhenti dan meminta konfirmasi pengguna:
-- **Tepat setelah menyajikan opsi Git repository.**
-- **Tepat setelah menyajikan hasil evaluasi ketersediaan paket Laravel 13 & Livewire 4.**
-- **Sebelum melakukan perubahan kode atau dependensi apa pun.**
+Agent wajib berhenti sekarang dan menunggu persetujuan pengguna atas laporan penyelesaian Tahap 1 sebelum melanjutkan ke Tahap 2.
