@@ -21,77 +21,71 @@
         <div class="absolute -right-10 -bottom-10 w-64 h-64 bg-teal-500/10 rounded-full blur-3xl pointer-events-none"></div>
     </div>
 
-    <!-- Metric Cards (Clear Placeholders for Operational Flow) -->
+    <!-- Metric Cards (Master Data & Operational Flow) -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        <!-- Card 1: Produk Persediaan (Tahap 2 & 3) -->
+        <!-- Card 1: Produk & Layanan (Tahap 2 Aktif) -->
+        <a href="{{ route('master.products.index') }}" class="group rounded-2xl bg-white p-5 border border-slate-200/80 shadow-sm hover:shadow-md hover:border-teal-300 transition relative overflow-hidden block">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Katalog Produk</span>
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200">Tahap 2 Aktif</span>
+            </div>
+            <div class="mt-4 flex items-baseline gap-2">
+                <span class="text-3xl font-bold text-slate-900 group-hover:text-teal-600 transition">{{ $stats['products_count'] ?? 0 }}</span>
+                <span class="text-xs text-slate-500">item terdaftar</span>
+            </div>
+            <p class="mt-2 text-xs text-teal-600 border-t border-slate-100 pt-2 flex items-center justify-between">
+                <span>{{ $stats['categories_count'] ?? 0 }} Kategori · {{ $stats['units_count'] ?? 0 }} Satuan</span>
+                <span class="font-bold group-hover:translate-x-1 transition">→</span>
+            </p>
+        </a>
+
+        <!-- Card 2: Kantor & Unit BNI (Tahap 2 Aktif) -->
+        <a href="{{ route('master.branches.index') }}" class="group rounded-2xl bg-white p-5 border border-slate-200/80 shadow-sm hover:shadow-md hover:border-teal-300 transition relative overflow-hidden block">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Entitas BNI</span>
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200">Tahap 2 Aktif</span>
+            </div>
+            <div class="mt-4 flex items-baseline gap-2">
+                <span class="text-3xl font-bold text-slate-900 group-hover:text-teal-600 transition">{{ $stats['branches_count'] ?? 0 }}</span>
+                <span class="text-xs text-slate-500">cabang BNI</span>
+            </div>
+            <p class="mt-2 text-xs text-teal-600 border-t border-slate-100 pt-2 flex items-center justify-between">
+                <span>{{ $stats['work_units_count'] ?? 0 }} Unit/Bagian Kerja</span>
+                <span class="font-bold group-hover:translate-x-1 transition">→</span>
+            </p>
+        </a>
+
+        <!-- Card 3: Supplier Rekanan (Tahap 2 Aktif) -->
+        <a href="{{ route('master.suppliers.index') }}" class="group rounded-2xl bg-white p-5 border border-slate-200/80 shadow-sm hover:shadow-md hover:border-teal-300 transition relative overflow-hidden block">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Supplier Rekanan</span>
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200">Tahap 2 Aktif</span>
+            </div>
+            <div class="mt-4 flex items-baseline gap-2">
+                <span class="text-3xl font-bold text-slate-900 group-hover:text-teal-600 transition">{{ $stats['suppliers_count'] ?? 0 }}</span>
+                <span class="text-xs text-slate-500">rekanan aktif</span>
+            </div>
+            <p class="mt-2 text-xs text-teal-600 border-t border-slate-100 pt-2 flex items-center justify-between">
+                <span>Pengadaan Persediaan</span>
+                <span class="font-bold group-hover:translate-x-1 transition">→</span>
+            </p>
+        </a>
+
+        <!-- Card 4: Persediaan & Mutasi (Tahap 3 Menunggu) -->
         <div class="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-sm relative overflow-hidden">
             <div class="flex items-center justify-between">
                 <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Persediaan Barang</span>
-                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">Tahap 2 & 3</span>
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">Tahap 3 Menunggu</span>
             </div>
             <div class="mt-4 flex items-baseline gap-2">
                 <span class="text-3xl font-bold text-slate-400">—</span>
-                <span class="text-xs text-slate-500">item aktif</span>
+                <span class="text-xs text-slate-500">mutasi stok</span>
             </div>
             <p class="mt-2 text-xs text-slate-500 border-t border-slate-100 pt-2 flex items-center gap-1.5">
                 <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                 </svg>
-                Menunggu Master Data & Mutasi Stok
-            </p>
-        </div>
-
-        <!-- Card 2: Bon Pemakaian Unit (Tahap 4) -->
-        <div class="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-sm relative overflow-hidden">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Bon Berjalan</span>
-                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">Tahap 4</span>
-            </div>
-            <div class="mt-4 flex items-baseline gap-2">
-                <span class="text-3xl font-bold text-slate-400">—</span>
-                <span class="text-xs text-slate-500">bon bulan ini</span>
-            </div>
-            <p class="mt-2 text-xs text-slate-500 border-t border-slate-100 pt-2 flex items-center gap-1.5">
-                <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                </svg>
-                Menunggu Modul Bon & Penjualan
-            </p>
-        </div>
-
-        <!-- Card 3: Tagihan Pending (Tahap 5) -->
-        <div class="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-sm relative overflow-hidden">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Tagihan Pending</span>
-                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">Tahap 5</span>
-            </div>
-            <div class="mt-4 flex items-baseline gap-2">
-                <span class="text-3xl font-bold text-slate-400">—</span>
-                <span class="text-xs text-slate-500">invoice belum lunas</span>
-            </div>
-            <p class="mt-2 text-xs text-slate-500 border-t border-slate-100 pt-2 flex items-center gap-1.5">
-                <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                </svg>
-                Menunggu Modul Billing & Invoicing
-            </p>
-        </div>
-
-        <!-- Card 4: Status Sistem (Tahap 1 Aktif) -->
-        <div class="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-sm relative overflow-hidden">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Fondasi Sistem</span>
-                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Tahap 1 Aktif</span>
-            </div>
-            <div class="mt-4 flex items-baseline gap-2">
-                <span class="text-2xl font-bold text-emerald-600">Siap</span>
-                <span class="text-xs text-slate-500">Autentikasi Aman</span>
-            </div>
-            <p class="mt-2 text-xs text-slate-500 border-t border-slate-100 pt-2 flex items-center gap-1.5">
-                <svg class="w-3.5 h-3.5 text-emerald-500" fill="currentColor" viewBox="0 0 20 20">
-                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
-                </svg>
-                Session & Protected Routes OK
+                Siap untuk Mutasi & Saldo Awal
             </p>
         </div>
     </div>

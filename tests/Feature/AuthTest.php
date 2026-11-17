@@ -18,12 +18,25 @@ class AuthTest extends TestCase
      */
     public function test_bendahara_seeder_throws_exception_if_password_empty(): void
     {
-        putenv('BENDAHARA_PASSWORD=');
+        $backupEnv = $_ENV['BENDAHARA_PASSWORD'] ?? null;
+        $backupServer = $_SERVER['BENDAHARA_PASSWORD'] ?? null;
 
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('BENDAHARA_PASSWORD wajib diisi');
+        unset($_ENV['BENDAHARA_PASSWORD'], $_SERVER['BENDAHARA_PASSWORD']);
+        putenv('BENDAHARA_PASSWORD');
 
-        $this->seed(BendaharaSeeder::class);
+        try {
+            $this->expectException(RuntimeException::class);
+            $this->expectExceptionMessage('BENDAHARA_PASSWORD wajib diisi');
+
+            $this->seed(BendaharaSeeder::class);
+        } finally {
+            if ($backupEnv !== null) {
+                $_ENV['BENDAHARA_PASSWORD'] = $backupEnv;
+            }
+            if ($backupServer !== null) {
+                $_SERVER['BENDAHARA_PASSWORD'] = $backupServer;
+            }
+        }
     }
 
     /**
@@ -31,12 +44,31 @@ class AuthTest extends TestCase
      */
     public function test_bendahara_seeder_creates_account(): void
     {
-        putenv('BENDAHARA_PASSWORD=TestSecretPass123!');
-        $this->seed(BendaharaSeeder::class);
+        $backupEnv = $_ENV['BENDAHARA_PASSWORD'] ?? null;
+        $backupServer = $_SERVER['BENDAHARA_PASSWORD'] ?? null;
 
-        $this->assertDatabaseHas('users', [
-            'email' => env('BENDAHARA_EMAIL', 'bendahara@koperasiops.local'),
-        ]);
+        $_ENV['BENDAHARA_PASSWORD'] = 'TestSecretPass123!';
+        $_SERVER['BENDAHARA_PASSWORD'] = 'TestSecretPass123!';
+        putenv('BENDAHARA_PASSWORD=TestSecretPass123!');
+
+        try {
+            $this->seed(BendaharaSeeder::class);
+
+            $this->assertDatabaseHas('users', [
+                'email' => env('BENDAHARA_EMAIL', 'bendahara@koperasiops.local'),
+            ]);
+        } finally {
+            if ($backupEnv !== null) {
+                $_ENV['BENDAHARA_PASSWORD'] = $backupEnv;
+            } else {
+                unset($_ENV['BENDAHARA_PASSWORD']);
+            }
+            if ($backupServer !== null) {
+                $_SERVER['BENDAHARA_PASSWORD'] = $backupServer;
+            } else {
+                unset($_SERVER['BENDAHARA_PASSWORD']);
+            }
+        }
     }
 
     /**

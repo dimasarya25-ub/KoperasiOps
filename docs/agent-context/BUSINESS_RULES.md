@@ -45,6 +45,12 @@ Aturan di bawah ini divalidasi langsung dari dokumen stakeholder asli di `docs/r
 2. **Instruksi Rekening:** Surat memuat permintaan pemindahbukuan/pembukuan ke rekening resmi Koperasi Karyawan BNI.
 3. **Bukti Pembayaran:** Koperasi mensyaratkan pengiriman tembusan bukti pembukuan / nota kredit dari bank sebagai tanda pelunasan.
 
+### 1.5 Aturan Master Data (Tahap 2 Terverifikasi)
+1. **Integritas Kode & Keunikan Global (BR-MST-01):** Kode master data (produk, cabang, supplier, dll.) bersifat opsional dan diisi secara manual. Jika diisi, sistem menegakkan keunikan global pada tingkat database mencakup seluruh baris (termasuk yang berstatus soft-deleted / `deleted_at IS NOT NULL`). Nama atau kode yang pernah digunakan pada data terhapus tidak dapat dipakai kembali untuk entri baru guna melindungi keterlacakan jejak audit (*audit trail*).
+2. **Deletion Guard Relasional (BR-MST-02):** Kategori, Satuan, dan Cabang tidak dapat di-soft delete jika masih memiliki data anak/relasi yang mengikatnya, termasuk relasi yang berstatus nonaktif maupun yang sudah berstatus soft-deleted (`$relation->withTrashed()->exists()`). Data yang hanya berhenti digunakan sementara wajib dinonaktifkan dengan `is_active = false`, bukan dihapus.
+3. **Pemisahan Barang Fisik vs Layanan Jasa (BR-MST-03):** Produk berjenis layanan jasa (`service`) secara ketat dipaksa bernilai `min_stock = null` di tingkat validasi backend dan model saving event. Item jasa tidak diperlakukan sebagai barang berpersediaan fisik dan dikecualikan dari mutasi kartu stok fisik di Tahap 3. Produk barang fisik (`goods`) wajib memiliki batas minimum stok berupa angka bulat (`min_stock >= 0`).
+4. **Penundaan Struktur Harga Master (BR-MST-04):** Master produk murni mengelola data identitas katalog tanpa menyimpan kolom harga acuan default. Makna dan struktur harga (Harga Pokok, Harga Koperasi, Harga Penagihan BNI, dan Fee KOP) tetap berstatus TBD dan akan difinalisasi saat alur transaksi Bon & Tagihan dibangun.
+
 ---
 
 ## 2. Interpretasi Logis Agent (ASSUMPTIONS)

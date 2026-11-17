@@ -1,64 +1,66 @@
 # NEXT TASK — Panduan Tugas Berikutnya KoperasiOps
 
-> **Status Dokumen:** Actionable Handover Task (Persiapan Tahap 2: Master Data)  
-> **Terakhir Diperbarui:** 15 November 2026  
+> **Status Dokumen:** Actionable Handover Task (Persiapan Tahap 3: Persediaan & Ledger Mutasi Stok)
+> **Terakhir Diperbarui:** 17 November 2026
 > **Target Pelaksana:** Agent / Pengembang berikutnya yang melanjutkan sesi ini.
 
 ---
 
 ## 1. Terakhir Berhenti di Mana?
 
-Pekerjaan **Tahap 1 — System Foundation** telah selesai 100% dan teruji:
-- Autentikasi sesi bendahara tunggal (`AuthController`, form login, proteksi rute, dan logout) telah aktif.
-- Layouts responsif (`layouts/app.blade.php`, `layouts/guest.blade.php`, sidebar, navbar) telah terpasang.
-- Dashboard awal (`dashboard.blade.php`) dengan kartu metrik placeholder telah terpasang.
-- Asset frontend Tailwind CSS 4 berhasil dikompilasi via Vite (`public/build/`).
-- 10 test (29 assertions) pada test suite lulus 100% via `tests/runner.php`.
-- **Tidak ada push ke GitHub yang dilakukan tanpa izin.**
+Pekerjaan **Tahap 2 — Master Data** telah selesai 100% dan teruji:
+- Enam modul Master Data telah diimplementasikan:
+  1. `products` (Katalog barang fisik `goods` dan layanan jasa `service`, penegakan `min_stock` backend, tanpa struktur harga yang masih TBD).
+  2. `categories` (Kategori produk).
+  3. `units` (Satuan hitung, murni dengan `name` dan `symbol`, tanpa kolom code).
+  4. `branches` (Cabang/Kantor BNI).
+  5. `work_units` (Unit Kerja BNI dengan dual composite unique `branch_id + name` dan `branch_id + code`).
+  6. `suppliers` (Pemasok / Rekanan distributor).
+- **Deletion Guard with SoftDeletes:** Kategori, Satuan, dan Cabang dilindungi dari penghapusan jika masih memiliki relasi anak (memeriksa `withTrashed()`).
+- **Restore Workflow:** Seluruh modul dilengkapi halaman data terhapus (`trash`) dan rute pemulihan (`restore`).
+- **Dashboard & Navigasi:** Menu Master Data di sidebar dan kartu statistik dashboard telah aktif terhubung.
+- **Pengujian Otomatis:** 50 test case (177 assertions) lulus 100% via `tests/runner.php`.
+- **Tidak ada push ke GitHub atau perintah destruktif yang dijalankan tanpa izin.**
 
 ---
 
 ## 2. Tujuan Pekerjaan Berikutnya
 
-Melangkah ke **Phase 2 — Master Data** setelah review dan persetujuan pengguna:
+Melangkah ke **Phase 3 — Persediaan (Inventory)** setelah review dan persetujuan pengguna:
 
-1. **Perancangan Skema Database Master Data:**
-   - Tabel `categories` (Kategori produk/barang).
-   - Tabel `units` (Satuan barang: pcs, dus, galon, rim, pack).
-   - Tabel `products` (Produk barang fisik ber-inventori vs layanan jasa seperti fotocopy).
-   - Tabel `branches` (Cabang/Kantor BNI, misal: BNI KCU Tulungagung).
-   - Tabel `departments` / `work_units` (Unit kerja BNI, misal: Frontliner, PMC 1, PMC 2).
-2. **Penyusunan Migration & Model Eloquent:**
-   - Relasi antar model, validasi data, dan soft deletes untuk mencegah rusaknya relasi historis.
-3. **Penyusunan Antarmuka CRUD:**
-   - Halaman daftar, form tambah, dan edit master data di dalam shell layout aplikasi.
-4. **Seeding Master Data Awal:**
-   - Data referensi awal non-sensitif berbasis dokumen stakeholder.
+1. **Perancangan Skema Mutasi Stok & Persediaan:**
+   - Tabel `stock_mutations` (Ledger mutasi persediaan: saldo awal, barang masuk, barang keluar, penyesuaian/koreksi).
+   - Memastikan hanya produk fisik (`type = 'goods'`) yang dapat memiliki mutasi stok. Layanan jasa (`service`) tidak boleh mencatat mutasi fisik.
+2. **Implementasi Aturan Bisnis Stok:**
+   - Saldo berjalan (*running balance*): `saldo_akhir = saldo_awal + total_in - total_out`.
+   - Arah mutasi (`IN` atau `OUT`) terpisah dari uraian/alasan transaksi (Pembelian, Terjual, UMC, Pemberian, Koreksi).
+   - Pencegahan stok negatif secara default (*no negative stock*).
+3. **Penyusunan Antarmuka & Kartu Stok:**
+   - Form pencatatan saldo awal dan penerimaan barang (barang masuk).
+   - Form pengeluaran barang mandiri non-bon.
+   - Halaman Kartu Persediaan per produk (rekap kronologis mutasi & saldo berjalan).
+4. **Pengujian Otomatis Fitur Persediaan:**
+   - Feature test penambahan stok, pengurangan stok, pencegahan stok negatif, dan isolasi item non-inventori (jasa).
 
 ---
 
-## 3. Langkah Kerja yang Harus Dijalankan (Saat Phase 2 Disetujui)
+## 3. Langkah Kerja yang Harus Dijalankan (Saat Phase 3 Dimulai)
 
-### Langkah 1: Pengajuan Implementation Plan Phase 2
-- Ajukan rancangan skema tabel dan kolom master data kepada pengguna untuk ditinjau.
-- Tunggu konfirmasi penamaan kolom dan relasi.
+### Langkah 1: Pengajuan Implementation Plan Phase 3
+- Ajukan rancangan skema tabel `stock_mutations` atau `stock_transactions` kepada pengguna untuk ditinjau.
+- Verifikasi penanganan harga beli satuan pada penerimaan stok (apakah disimpan sebagai snapshot biaya per mutasi masuk).
 
-### Langkah 2: Pembuatan Migration & Model
-- Jalankan artisan make model/migration untuk masing-masing entitas:
-  ```powershell
-  php artisan make:model Category -m
-  php artisan make:model Unit -m
-  php artisan make:model Product -m
-  php artisan make:model Branch -m
-  php artisan make:model WorkUnit -m
-  ```
+### Langkah 2: Pembuatan Migration, Model, & Service Class
+- Buat model & migration untuk mutasi persediaan.
+- Buat service/action class untuk penghitungan saldo berjalan dan validasi batas kuantitas.
 
-### Langkah 3: Eksekusi Migrasi & Controller CRUD
-- Susun form request validasi dan controller terkait.
-- Buat views master data di `resources/views/master/`.
+### Langkah 3: Antarmuka & Controller
+- Buat controller persediaan dan form pencatatan mutasi barang masuk/keluar.
+- Buat tampilan kartu persediaan interaktif berbasis Blade + Tailwind CSS 4.
 
 ### Langkah 4: Pengujian & Dokumentasi
-- Buat feature test pengujian validasi dan penyimpanan master data.
+- Buat feature test di `tests/Feature/Inventory/`.
+- Jalankan suite via `tests/runner.php`.
 - Perbarui dokumentasi di `docs/agent-context/`.
 
 ---
@@ -66,13 +68,13 @@ Melangkah ke **Phase 2 — Master Data** setelah review dan persetujuan pengguna
 ## 4. Apa yang DILARANG Dilakukan?
 
 > [!CAUTION]
-> 1. **Dilarang** memulai implementasi Phase 2 sebelum Phase 1 direview dan disetujui pengguna.
+> 1. **Dilarang** memulai implementasi Phase 3 sebelum Phase 2 direview dan disetujui pengguna.
 > 2. **Dilarang** menjalankan perintah destruktif seperti `migrate:fresh` atau `db:wipe`.
 > 3. **Dilarang** melakukan `git push` ke GitHub tanpa instruksi eksplisit pengguna.
-> 4. **Dilarang** memasukkan data sensitif stakeholder (rekening riil, nama pejabat asli) ke seeder master data.
+> 4. **Dilarang** memasukkan asumsi valuasi stok (FIFO / Moving Average) sebelum ada konfirmasi resmi (TBD-01).
 
 ---
 
 ## 5. Kapan Harus Berhenti & Meminta Review Pengguna?
 
-Agent wajib berhenti sekarang dan menunggu persetujuan pengguna atas laporan penyelesaian Tahap 1 sebelum melanjutkan ke Tahap 2.
+Agent wajib berhenti sekarang dan menunggu persetujuan pengguna atas laporan penyelesaian Tahap 2 sebelum melangkah ke Tahap 3.
