@@ -1,6 +1,13 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\Inventory\InitialStockController;
+use App\Http\Controllers\Inventory\StockAdjustmentController;
+use App\Http\Controllers\Inventory\StockHistoryController;
+use App\Http\Controllers\Inventory\StockInController;
+use App\Http\Controllers\Inventory\StockOutController;
+use App\Http\Controllers\Inventory\StockOverviewController;
+use App\Http\Controllers\Inventory\StockReversalController;
 use App\Http\Controllers\Master\BranchController;
 use App\Http\Controllers\Master\CategoryController;
 use App\Http\Controllers\Master\ProductController;
@@ -80,5 +87,36 @@ Route::middleware('auth')->group(function () {
         Route::get('products/trash', [ProductController::class, 'trash'])->name('products.trash');
         Route::post('products/{id}/restore', [ProductController::class, 'restore'])->name('products.restore');
         Route::resource('products', ProductController::class)->except(['show']);
+    });
+
+    // Modul Persediaan & Ledger Mutasi Stok (Tahap 3)
+    Route::prefix('inventory')->name('inventory.')->group(function () {
+        // Stock Overview (Monitoring Saldo & Low-Stock Alert)
+        Route::get('overview', [StockOverviewController::class, 'index'])->name('overview');
+
+        // Initial Stock (Inisialisasi Saldo Awal)
+        Route::get('initial-stock', [InitialStockController::class, 'create'])->name('initial-stock.create');
+        Route::post('initial-stock', [InitialStockController::class, 'store'])->name('initial-stock.store');
+
+        // Stock In (Pembelian Tunggal & Batch)
+        Route::get('in', [StockInController::class, 'create'])->name('in.create');
+        Route::post('in', [StockInController::class, 'store'])->name('in.store');
+        Route::post('in/batch', [StockInController::class, 'storeBatch'])->name('in.batch');
+
+        // Stock Out (Pemakaian Internal & Donasi)
+        Route::get('out', [StockOutController::class, 'create'])->name('out.create');
+        Route::post('out', [StockOutController::class, 'store'])->name('out.store');
+
+        // Stock Adjustment (Opname Fisik)
+        Route::get('adjustment', [StockAdjustmentController::class, 'create'])->name('adjustment.create');
+        Route::post('adjustment', [StockAdjustmentController::class, 'store'])->name('adjustment.store');
+
+        // Reversal (Contra-entry Pembatalan)
+        Route::post('mutations/{stockMutation}/reverse', [StockReversalController::class, 'store'])->name('reversal.store');
+
+        // History & Stock Card
+        Route::get('history', [StockHistoryController::class, 'index'])->name('history.index');
+        Route::get('history/{stockMutation}', [StockHistoryController::class, 'show'])->name('history.show');
+        Route::get('card/{product}', [StockHistoryController::class, 'card'])->name('card');
     });
 });

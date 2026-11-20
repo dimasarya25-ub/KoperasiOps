@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Product extends Model
@@ -48,6 +49,30 @@ class Product extends Model
                 $product->min_stock = null;
             }
         });
+
+        static::updating(function (Product $product) {
+            if ($product->isDirty('unit_id') && $product->stockMutations()->exists()) {
+                throw new \App\Exceptions\CannotChangeProductUnitException(
+                    'Satuan dasar produk tidak dapat diubah karena produk telah memiliki riwayat transaksi mutasi stok.'
+                );
+            }
+        });
+
+        static::deleting(function (Product $product) {
+            if (!$product->canBeDeleted()) {
+                throw new \App\Exceptions\CannotDeleteProductWithMutationsException(
+                    'Produk tidak dapat dihapus karena memiliki riwayat mutasi persediaan.'
+                );
+            }
+        });
+    }
+
+    /**
+     * Check if product can be safely deleted.
+     */
+    public function canBeDeleted(): bool
+    {
+        return !$this->stockMutations()->exists();
     }
 
     /**
@@ -64,6 +89,14 @@ class Product extends Model
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class);
+    }
+
+    /**
+     * Get the stock mutations for the product.
+     */
+    public function stockMutations(): HasMany
+    {
+        return $this->hasMany(StockMutation::class);
     }
 
     /**

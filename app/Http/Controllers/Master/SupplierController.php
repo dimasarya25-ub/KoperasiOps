@@ -74,6 +74,11 @@ class SupplierController extends Controller
 
     public function destroy(Supplier $supplier): RedirectResponse
     {
+        if (!$supplier->canBeDeleted()) {
+            return redirect()->route('master.suppliers.index')
+                ->with('error', 'Supplier tidak dapat dihapus karena memiliki riwayat mutasi persediaan.');
+        }
+
         $supplier->delete();
 
         return redirect()->route('master.suppliers.index')

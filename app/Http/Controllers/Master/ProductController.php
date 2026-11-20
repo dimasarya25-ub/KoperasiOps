@@ -99,6 +99,11 @@ class ProductController extends Controller
 
     public function destroy(Product $product): RedirectResponse
     {
+        if (!$product->canBeDeleted()) {
+            return redirect()->route('master.products.index')
+                ->with('error', 'Produk tidak dapat dihapus karena memiliki riwayat mutasi persediaan.');
+        }
+
         $product->delete();
 
         return redirect()->route('master.products.index')

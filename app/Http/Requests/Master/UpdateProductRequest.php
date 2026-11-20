@@ -59,5 +59,24 @@ class UpdateProductRequest extends FormRequest
             'min_stock.min' => 'Batas minimum stok minimal 0.',
         ];
     }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator) {
+            $product = $this->route('product');
+            if (!$product instanceof \App\Models\Product && $product) {
+                $product = \App\Models\Product::find($product);
+            }
+
+            if ($product && $this->has('unit_id') && (int)$this->input('unit_id') !== (int)$product->unit_id) {
+                if ($product->stockMutations()->exists()) {
+                    $validator->errors()->add(
+                        'unit_id',
+                        'Satuan dasar produk tidak dapat diubah karena produk telah memiliki riwayat transaksi mutasi stok.'
+                    );
+                }
+            }
+        });
+    }
 }
 

@@ -5,6 +5,7 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -45,5 +46,21 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    /**
+     * Get the stock mutations created by the user.
+     */
+    public function createdStockMutations(): HasMany
+    {
+        return $this->hasMany(StockMutation::class, 'created_by');
+    }
+
+    /**
+     * Get the stock mutations posted by the user.
+     */
+    public function postedStockMutations(): HasMany
+    {
+        return $this->hasMany(StockMutation::class, 'posted_by');
     }
 }

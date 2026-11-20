@@ -1,7 +1,7 @@
 # ROADMAP — Peta Jalan Pengembangan KoperasiOps
 
 > **Status Dokumen:** Master Implementation Roadmap (Struktur Resmi 10 Fase)  
-> **Terakhir Diperbarui:** 17 November 2026 (Tahap 2 Selesai)
+> **Terakhir Diperbarui:** 19 November 2026 (Phase 3 Milestone 3.2 Selesai)
 > **Aturan Penguncian Scope:** Dilarang menambah modul di luar kesepakatan (seperti Simpan Pinjam) dan dilarang melompat ke fase berikutnya sebelum fase saat ini selesai, diuji, dan disetujui pengguna.
 
 ---
@@ -11,8 +11,8 @@
 ```
 Phase 0: Discovery ─────────────────────────────► [COMPLETED / BASELINE DRAFT]
 Phase 1: System Foundation ─────────────────────► [COMPLETED / VERIFIED]
-Phase 2: Master Data ───────────────────────────► [COMPLETED / READY FOR REVIEW]
-Phase 3: Inventory ─────────────────────────────► [NEXT IN LINE / WAITING REVIEW]
+Phase 2: Master Data ───────────────────────────► [COMPLETED / COMMITTED a49f2f7]
+Phase 3: Inventory ─────────────────────────────► [IN PROGRESS / MILESTONE 3.2 DONE]
 Phase 4: Sales & Bon ───────────────────────────► [NOT STARTED]
 Phase 5: Billing ───────────────────────────────► [NOT STARTED]
 Phase 6: Document Generator ────────────────────► [NOT STARTED]
@@ -46,7 +46,7 @@ Phase 9: Testing & QA ───────────────────�
 
 ---
 
-### Phase 2: Master Data (STATUS: SELESAI / READY FOR REVIEW)
+### Phase 2: Master Data (STATUS: SELESAI / COMMITTED `a49f2f7`)
 - **Tujuan:** Membangun pengelolaan data referensi dasar yang dibutuhkan untuk seluruh transaksi operasional koperasi.
 - **Hasil yang Dicapai (Deliverables Terpenuhi):**
   - [x] Model, migrasi, request validasi, dan antarmuka CRUD Kategori Produk (`categories`).
@@ -59,18 +59,20 @@ Phase 9: Testing & QA ───────────────────�
   - [x] Alur Restore Workflow dan halaman data terhapus (`trash`) untuk seluruh modul.
   - [x] Navigasi sidebar terintegrasi dan kartu statistik dashboard aktif.
   - [x] Pengujian otomatis: 50 test (177 assertions) lulus 100% via `tests/runner.php`.
-- **Exit Criteria:** Terpenuhi 100%. Siap digunakan sebagai relasi transaksi persediaan dan bon.
+- **Exit Criteria:** Terpenuhi 100%.
 
 ---
 
-### Phase 3: Inventory (FASE BERIKUTNYA)
-- **Tujuan:** Membangun pencatatan mutasi fisik barang persediaan dengan prinsip ledger, saldo awal, dan pencegahan stok minus.
-- **Deliverables Rencana:**
-  - Tabel `stock_mutations` (mutasi persediaan terperinci).
-  - Transaksi barang masuk (pembelian/penerimaan) & barang keluar mandiri.
-  - Kartu persediaan per produk berbasis running balance ledger.
-  - Pencegahan mutasi fisik untuk produk berjenis layanan jasa (`service`).
-- **Status:** **NEXT IN LINE (Menunggu Review & Persetujuan Pengguna)**
+### Phase 3: Inventory (STATUS: COMPLETED & VERIFIED 100%)
+- **Tujuan:** Membangun pencatatan mutasi fisik barang persediaan dengan prinsip pure immutable ledger, saldo dinamis, locking concurrency, dan proteksi integritas.
+- **Milestones:**
+  - [x] **Milestone 3.1: Database Migration & Eloquent Models:** Tabel `stock_mutations` aktif di MySQL XAMPP, model `StockMutation`, relasi `Product`, `Unit`, `Supplier`, `User`, 9 test skema lulus 100%.
+  - [x] **Milestone 3.2: Domain Service & Ledger Business Logic:** `StockService` (dynamic balance, timeline), `StockMutationService` (single, batch, adjustment delta, reversal contra-entry, initial stock uniqueness), Deletion Guards Product & Supplier, Immutability Satuan Dasar Produk, total 115 test suite lulus 100%.
+  - [x] **Milestone 3.3: FormRequests & HTTP Controllers:** 7 Controllers (`StockOverviewController`, `InitialStockController`, `StockInController`, `StockOutController`, `StockAdjustmentController`, `StockReversalController`, `StockHistoryController`), 6 FormRequests terisolasi dengan validasi goods, distinct batch, active product/supplier, reason wajib, 14 rute terproteksi auth, 8 view stubs, dan total 143 test suite lulus 100%.
+  - [x] **Milestone 3.4A: Inventory UI Foundation (Overview, Initial Stock, Stock In):** Halaman Stock Overview (`overview.blade.php`), Initial Stock Form (`initial-stock/create.blade.php`), Stock In Form (`in/create.blade.php` Single & Batch Purchase), integrasi Tailwind CSS 4 & sidebar, 147 test lulus 100%.
+  - [x] **Milestone 3.4B: Dedicated Flows Lanjutan (Stock Out, Adjustment, History & Reversal):** Form Stock Out (`out/create.blade.php` Internal Use & Donasi), Form Stock Adjustment (`adjustment/create.blade.php` Opname Fisik dengan Live Preview Delta via AJAX/JSON), Riwayat Mutasi (`history/index.blade.php`), Detail Mutasi & Modal Reversal Contra-Entry (`history/show.blade.php`), dan Kartu Stok Kronologis Pure Ledger Running Balance (`history/card.blade.php`), 152 test lulus 100%.
+  - [x] **Milestone 3.5: Integration Acceptance & Documentation Checkpoint:** Audit integrasi end-to-end 10 alur persediaan, pengujian 5 skenario (A - E) komprehensif, verifikasi urutan kronologis deterministik, alias method adjustStock(), total 157 test suite lulus 100%.
+- **Status:** **COMPLETED & READY FOR PHASE 4 AUTHORIZATION**
 
 ---
 

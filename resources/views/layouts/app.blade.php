@@ -105,14 +105,33 @@
                 </div>
 
                 <!-- Persediaan (Phase 3) -->
-                <div class="flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-500 opacity-60 cursor-not-allowed">
-                    <div class="flex items-center gap-3">
-                        <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
-                        </svg>
-                        <span>Persediaan</span>
-                    </div>
-                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700/60">Tahap 3</span>
+                <div class="space-y-1">
+                    <a href="{{ route('inventory.overview') }}" class="flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition {{ request()->routeIs('inventory.*') ? 'bg-teal-600/15 text-teal-400 font-semibold border border-teal-500/20' : 'text-slate-400 hover:text-white hover:bg-slate-800/60' }}">
+                        <div class="flex items-center gap-3">
+                            <svg class="w-5 h-5 text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                            </svg>
+                            <span>Persediaan</span>
+                        </div>
+                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-300 border border-teal-500/30">Tahap 3</span>
+                    </a>
+
+                    @if(request()->routeIs('inventory.*'))
+                        <div class="pl-8 pr-2 py-1 space-y-1 text-xs">
+                            <a href="{{ route('inventory.overview') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('inventory.overview') ? 'text-teal-300 font-semibold bg-slate-800/80' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40' }}">
+                                Stock Overview
+                            </a>
+                            <a href="{{ route('inventory.in.create') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('inventory.in.*') ? 'text-teal-300 font-semibold bg-slate-800/80' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40' }}">
+                                Barang Masuk (Stock In)
+                            </a>
+                            <a href="{{ route('inventory.initial-stock.create') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('inventory.initial-stock.*') ? 'text-teal-300 font-semibold bg-slate-800/80' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40' }}">
+                                Inisialisasi Saldo Awal
+                            </a>
+                            <a href="{{ route('inventory.history.index') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('inventory.history.*') || request()->routeIs('inventory.card') ? 'text-teal-300 font-semibold bg-slate-800/80' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40' }}">
+                                Riwayat Mutasi
+                            </a>
+                        </div>
+                    @endif
                 </div>
 
                 <!-- Bon & Penjualan (Phase 4) -->
@@ -171,7 +190,7 @@
                     <h1 class="text-lg font-bold text-slate-900 tracking-tight">@yield('title', 'Dashboard')</h1>
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-teal-50 text-teal-700 border border-teal-200">
                         <span class="w-1.5 h-1.5 rounded-full bg-teal-500 animate-pulse"></span>
-                        Tahap 2: Master Data
+                        {{ request()->routeIs('inventory.*') ? 'Tahap 3: Persediaan' : 'Tahap 2: Master Data' }}
                     </span>
                 </div>
 

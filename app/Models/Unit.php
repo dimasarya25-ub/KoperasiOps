@@ -41,6 +41,14 @@ class Unit extends Model
     }
 
     /**
+     * Get the stock mutations for the unit.
+     */
+    public function stockMutations(): HasMany
+    {
+        return $this->hasMany(StockMutation::class);
+    }
+
+    /**
      * Check if unit can be safely soft-deleted.
      * Includes active, inactive, and soft-deleted products.
      */

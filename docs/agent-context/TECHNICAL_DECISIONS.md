@@ -20,10 +20,11 @@
 | **TEC-08** | Autentikasi Pengguna | **DECIDED** | Session Auth tunggal (Bendahara), tanpa registrasi | Terpasang & diuji 100% | Tidak (Aktif) |
 | **TEC-09** | Testing Framework | **DECIDED** | PHPUnit 11 + `tests/runner.php` | 10 tests lulus 100% | Tidak (Aktif) |
 | **TEC-10** | Format Output Dokumen | **DECIDED** | PDF sebagai format utama siap cetak | Belum dipasang | Ya (Saat masuk Phase 6) |
-| **TEC-11** | Pola Arsitektur Logika | **PROPOSED** | Memisahkan transaksi ke Dedicated Action Classes | Belum diimplementasikan | Ya (Untuk Phase 3 s/d 5) |
-| **TEC-12** | Integritas Stok Ledger | **PROPOSED** | Kartu stok dihitung dari ledger `stock_mutations` | Belum diimplementasikan | Ya (Untuk Phase 3) |
+| **TEC-11** | Pola Arsitektur Logika | **DECIDED** | Memisahkan transaksi ke Domain Service (`StockMutationService`, `StockService`) | Terpasang di `app/Services` | Tidak (Selesai Phase 3) |
+| **TEC-12** | Integritas Stok Ledger | **DECIDED** | Pure transaction ledger dinamis tanpa kolom `running_balance`, signed arithmetic | Terpasang & diuji 100% | Tidak (Selesai Phase 3) |
 | **TEC-13** | Snapshot Harga | **PROPOSED** | Mengunci harga BNI, harga KOP, dan fee di detail transaksi | Belum diimplementasikan | Ya (Untuk Phase 4 & 5) |
-| **TEC-14** | Strategi Transaksi DB | **PROPOSED** | Membungkus mutasi & pembuatan invoice dalam `DB::transaction` | Belum diimplementasikan | Ya (Untuk Phase 3 s/d 5) |
+| **TEC-14** | Strategi Transaksi DB | **DECIDED** | `DB::transaction(..., 3)`, locking pesimistik row-level, ID ascending lock order | Terpasang & diuji 100% | Tidak (Selesai Phase 3) |
+| **TEC-15** | Penyesuaian Stok (Opname) | **DECIDED** | Formula delta fisik dikurangi buku; kanonikal `postStockAdjustment()` dengan alias `adjustStock()` | Terpasang di `StockMutationService` | Tidak (Selesai Phase 3) |
 
 ---
 
