@@ -1,7 +1,7 @@
 # ROADMAP — Peta Jalan Pengembangan KoperasiOps
 
 > **Status Dokumen:** Master Implementation Roadmap (Struktur Resmi 10 Fase)  
-> **Terakhir Diperbarui:** 19 November 2026 (Phase 3 Milestone 3.2 Selesai)
+> **Terakhir Diperbarui:** 27 November 2026 (Phase 4 Selesai + UAT Aman; Phase 5 P5.0.3 Whole-Bon Billing Finalized — Menunggu Persetujuan TBD Tersisa)
 > **Aturan Penguncian Scope:** Dilarang menambah modul di luar kesepakatan (seperti Simpan Pinjam) dan dilarang melompat ke fase berikutnya sebelum fase saat ini selesai, diuji, dan disetujui pengguna.
 
 ---
@@ -12,9 +12,9 @@
 Phase 0: Discovery ─────────────────────────────► [COMPLETED / BASELINE DRAFT]
 Phase 1: System Foundation ─────────────────────► [COMPLETED / VERIFIED]
 Phase 2: Master Data ───────────────────────────► [COMPLETED / COMMITTED a49f2f7]
-Phase 3: Inventory ─────────────────────────────► [IN PROGRESS / MILESTONE 3.2 DONE]
-Phase 4: Sales & Bon ───────────────────────────► [NOT STARTED]
-Phase 5: Billing ───────────────────────────────► [NOT STARTED]
+Phase 3: Inventory ─────────────────────────────► [COMPLETED / VERIFIED]
+Phase 4: Sales & Bon ───────────────────────────► [COMPLETED / VERIFIED & UAT AMAN]
+Phase 5: Billing ───────────────────────────────► [DISCOVERY & DESIGN IN PROGRESS (P5.0.3)]
 Phase 6: Document Generator ────────────────────► [NOT STARTED]
 Phase 7: Payment ───────────────────────────────► [NOT STARTED]
 Phase 8: Draft & History ───────────────────────► [NOT STARTED]
@@ -78,13 +78,30 @@ Phase 9: Testing & QA ───────────────────�
 
 ### Phase 4: Sales & Bon (Bon Pemakaian & Penjualan Unit)
 - **Tujuan:** Mengelola pencatatan transaksi barang/jasa per unit kerja BNI dengan snapshot harga dan integrasi stok otomatis.
-- **Status:** **NOT STARTED**
+- **Milestones Rencana:**
+  - [x] **Discovery & Technical Design Specification (v4.4-FINAL):** Dokumen kebutuhan domain, ERD, skema tabel `sale_number_sequences`, `sales` & `sale_items`, state machine, dynamic BCMath bounds, outermost transaction boundary, hirarki locking pembatalan multi-item, mitigasi risiko selesai.
+  - [x] **Milestone 4.1:** Database Migration & Eloquent Models (`sale_number_sequences`, `sales`, `sale_items`, relasi & indexes, `SaleSchemaTest.php` 14 tests PASS).
+  - [x] **Milestone 4.2 (M4.2.1–M4.2.10):** Domain Service, Stock Integration, Closure Audit, Hardening & Timezone Option B (`SaleFinancialCalculator`, `SaleNumberService`, `SaleDraftService`, `SalePostingService`, `SaleCancellationService`, `ParsesStrictSaleDates`, `tests/runner.php` exit code reliability, `APP_TIMEZONE=Asia/Jakarta` & `DB_TIMEZONE=+07:00`, 260 tests PASS).
+  - [x] **Milestone 4.3 (M4.3.1–M4.3.3):** FormRequests, HTTP Controllers, Routes & JSON Lookup Endpoints (7 FormRequests, 6 Controllers, rute `sales.*` terproteksi `auth`, `SaleLookupController::workUnits`, transisi `SaleController::index()`, 286 tests PASS).
+  - [x] **Milestone 4.4:** UI Implementation (293 -> 306 tests PASS):
+    - [x] **M4.4.1 UI Foundation — Listing & Detail:** `sales/index.blade.php`, `sales/show.blade.php`, `components/sales/*`, aktivasi sidebar navigasi & mobile drawer, filter & pagination (293 tests PASS).
+    - [x] **M4.4.2 Bon Draft Creation, Editing & Dynamic Item Management:** `sales.create`/`sales.edit`, `create.blade.php`, `edit.blade.php`, `BigInt` preview `decimal-calculator.js`, `work-unit-lookup.js`, `draft-create.js`, `draft-edit.js` (299 tests PASS).
+    - [x] **M4.4.3 Bon Lifecycle UI — Posting, Cancellation & Draft Deletion:** Modal konfirmasi & anti double-submit pada `show.blade.php` + `lifecycle-actions.js` untuk `sales.post`, `sales.cancel`, dan `sales.destroy` (306 tests PASS).
+  - [x] **Milestone 4.5 + Hotfix `ONLY_FULL_GROUP_BY`:** Integration Acceptance (`SaleIntegrationAcceptanceTest.php` 7 skenario / 163 assertions), perbaikan query `$statusCounts` pada `SaleController::index()` agar kompatibel dengan MySQL `ONLY_FULL_GROUP_BY`, verifikasi langsung ke MySQL `koperasi_ops` (HTML & JSON 200), total **314 tests, 2.093 assertions PASS**, serta UAT dinyatakan aman oleh pengguna.
+- **Status:** **COMPLETED & VERIFIED (UAT Aman oleh Pengguna)**
 
 ---
 
 ### Phase 5: Billing (Penyusunan Tagihan Bulanan)
-- **Tujuan:** Mengompilasi bon-bon yang dapat ditagihkan (billable) menjadi satu nota tagihan resmi per kantor/cabang dan periode.
-- **Status:** **NOT STARTED**
+- **Tujuan:** Mengompilasi **Bon secara utuh** (`bon`, `posted`, `unbilled` — `TBD-04/16 DECIDED`) menjadi nota tagihan resmi per cabang penerima dan periode tanpa pemecahan Bon maupun duplikasi penagihan (fokus MVP inti tanpa fitur akuntansi/PDF/pembayaran).
+- **Milestones Rencana:**
+  - [x] **P5.0–P5.0.3: Billing Discovery, Technical Design, MVP Prioritization & Whole-Bon Billing** (`docs/phase5-billing-discovery.md` & `docs/phase5-billing-technical-design.md` memprioritaskan MVP + mengunci aturan **Whole-Bon Billing** `TBD-04`/`TBD-16`; usulan **Alt 3B Lock-on-Issue** dan `TBD-07`/`08`/`11`/`P5-A`/`P5-B` masih **Menunggu Persetujuan Sebelum P5.1**)
+  - [ ] **P5.1:** Additive Migrations & Eloquent Models (`invoice_number_sequences`, `invoices`, `invoice_items` + `sale_id` FK).
+  - [ ] **P5.2:** Core Domain Services (`CandidateQuery`, `FinancialCalculator`, `Draft`, `Issue` Whole-Bon + Alt 3B, `BillingStatusProjector`, `Void` minimal Whole-Bon).
+  - [ ] **P5.3:** FormRequests, Controllers (`InvoiceSaleController` dll.), dan Routes `/billing/*`.
+  - [ ] **P5.4:** Billing UI MVP (Kandidat Bon utuh, Draft, Listing, Detail, HTML Preview, Issue & Void).
+  - [ ] **P5.5:** Integration Acceptance, MySQL `ONLY_FULL_GROUP_BY` Verification, Security Audit, & UAT.
+- **Status:** **DISCOVERY & DESIGN IN PROGRESS (`P5.0.3` Whole-Bon Finalized — Menunggu Persetujuan TBD Tersisa)**
 
 ---
 
