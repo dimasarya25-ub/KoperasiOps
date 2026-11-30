@@ -42,6 +42,14 @@ class Branch extends Model
     }
 
     /**
+     * Get the sales associated with this branch.
+     */
+    public function sales(): HasMany
+    {
+        return $this->hasMany(Sale::class);
+    }
+
+    /**
      * Check if branch can be safely soft-deleted.
      * Includes active, inactive, and soft-deleted work units.
      */

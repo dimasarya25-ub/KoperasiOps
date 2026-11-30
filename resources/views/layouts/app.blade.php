@@ -23,19 +23,29 @@
 </head>
 <body class="h-full antialiased text-slate-800">
     <div class="min-h-full flex">
-        <!-- Sidebar Desktop -->
-        <aside class="hidden lg:flex lg:flex-col lg:w-72 lg:fixed lg:inset-y-0 bg-slate-900 border-r border-slate-800 text-slate-300 z-30">
+        <!-- Mobile Sidebar Backdrop -->
+        <div id="mobileSidebarBackdrop" onclick="toggleMobileSidebar(false)" class="fixed inset-0 bg-slate-950/60 z-30 hidden lg:hidden"></div>
+
+        <!-- Sidebar Desktop & Mobile Drawer -->
+        <aside id="appSidebar" class="fixed inset-y-0 left-0 w-72 -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out flex flex-col bg-slate-900 border-r border-slate-800 text-slate-300 z-40 lg:z-30">
             <!-- Brand -->
-            <div class="h-16 flex items-center gap-3 px-6 border-b border-slate-800 bg-slate-950/40">
-                <div class="w-10 h-10 rounded-xl bg-teal-500 text-slate-950 flex items-center justify-center font-bold text-lg shadow-md shadow-teal-500/20">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+            <div class="h-16 flex items-center justify-between gap-3 px-6 border-b border-slate-800 bg-slate-950/40">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-teal-500 text-slate-950 flex items-center justify-center font-bold text-lg shadow-md shadow-teal-500/20">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <span class="font-bold text-base text-white tracking-tight">KoperasiOps</span>
+                        <span class="block text-[11px] text-teal-400 font-medium">Koperasi Karyawan BNI</span>
+                    </div>
+                </div>
+                <button type="button" onclick="toggleMobileSidebar(false)" class="lg:hidden p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800" aria-label="Tutup menu navigasi">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
                     </svg>
-                </div>
-                <div>
-                    <span class="font-bold text-base text-white tracking-tight">KoperasiOps</span>
-                    <span class="block text-[11px] text-teal-400 font-medium">Koperasi Karyawan BNI</span>
-                </div>
+                </button>
             </div>
 
             <!-- Navigation Links -->
@@ -135,14 +145,27 @@
                 </div>
 
                 <!-- Bon & Penjualan (Phase 4) -->
-                <div class="flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-500 opacity-60 cursor-not-allowed">
-                    <div class="flex items-center gap-3">
-                        <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
-                        </svg>
-                        <span>Bon & Penjualan</span>
-                    </div>
-                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700/60">Tahap 4</span>
+                <div class="space-y-1">
+                    <a href="{{ route('sales.index') }}" class="flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition {{ request()->routeIs('sales.*') ? 'bg-teal-600/15 text-teal-400 font-semibold border border-teal-500/20' : 'text-slate-400 hover:text-white hover:bg-slate-800/60' }}">
+                        <div class="flex items-center gap-3">
+                            <svg class="w-5 h-5 text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
+                            </svg>
+                            <span>Bon &amp; Penjualan</span>
+                        </div>
+                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-300 border border-teal-500/30">Tahap 4</span>
+                    </a>
+
+                    @if(request()->routeIs('sales.*'))
+                        <div class="pl-8 pr-2 py-1 space-y-1 text-xs">
+                            <a href="{{ route('sales.index') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('sales.index') || request()->routeIs('sales.show') ? 'text-teal-300 font-semibold bg-slate-800/80' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40' }}">
+                                Daftar Bon Unit Kerja
+                            </a>
+                            <a href="{{ route('sales.create') }}" class="block px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('sales.create') ? 'text-teal-300 font-semibold bg-slate-800/80' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40' }}">
+                                Buat Bon Baru
+                            </a>
+                        </div>
+                    @endif
                 </div>
 
                 <!-- Penagihan (Phase 5) -->
@@ -185,12 +208,23 @@
         <!-- Main Content Wrapper -->
         <div class="lg:pl-72 flex flex-col flex-1 min-w-0">
             <!-- Navbar -->
-            <header class="h-16 bg-white border-b border-slate-200/80 sticky top-0 z-20 flex items-center justify-between px-4 sm:px-6 lg:px-8">
-                <div class="flex items-center gap-3">
-                    <h1 class="text-lg font-bold text-slate-900 tracking-tight">@yield('title', 'Dashboard')</h1>
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-teal-50 text-teal-700 border border-teal-200">
+            <header class="h-16 bg-white border-b border-slate-200/80 sticky top-0 z-20 flex items-center justify-between px-4 sm:px-6 lg:px-8 gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <button type="button" onclick="toggleMobileSidebar(true)" class="lg:hidden inline-flex items-center justify-center p-2 -ml-1 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition" aria-label="Buka menu navigasi">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                        </svg>
+                    </button>
+                    <h1 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight truncate">@yield('title', 'Dashboard')</h1>
+                    <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-teal-50 text-teal-700 border border-teal-200 shrink-0">
                         <span class="w-1.5 h-1.5 rounded-full bg-teal-500 animate-pulse"></span>
-                        {{ request()->routeIs('inventory.*') ? 'Tahap 3: Persediaan' : 'Tahap 2: Master Data' }}
+                        @if(request()->routeIs('sales.*'))
+                            Tahap 4: Bon &amp; Penjualan
+                        @elseif(request()->routeIs('inventory.*'))
+                            Tahap 3: Persediaan
+                        @else
+                            Tahap 2: Master Data
+                        @endif
                     </span>
                 </div>
 
@@ -247,6 +281,21 @@
             </footer>
         </div>
     </div>
+
+    <script>
+        function toggleMobileSidebar(open) {
+            const sidebar = document.getElementById('appSidebar');
+            const backdrop = document.getElementById('mobileSidebarBackdrop');
+            if (!sidebar || !backdrop) return;
+            if (open) {
+                sidebar.classList.remove('-translate-x-full');
+                backdrop.classList.remove('hidden');
+            } else {
+                sidebar.classList.add('-translate-x-full');
+                backdrop.classList.add('hidden');
+            }
+        }
+    </script>
 </body>
 </html>
 

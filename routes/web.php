@@ -14,6 +14,11 @@ use App\Http\Controllers\Master\ProductController;
 use App\Http\Controllers\Master\SupplierController;
 use App\Http\Controllers\Master\UnitController;
 use App\Http\Controllers\Master\WorkUnitController;
+use App\Http\Controllers\Sales\SaleCancellationController;
+use App\Http\Controllers\Sales\SaleController;
+use App\Http\Controllers\Sales\SaleItemController;
+use App\Http\Controllers\Sales\SaleLookupController;
+use App\Http\Controllers\Sales\SalePostingController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -118,5 +123,29 @@ Route::middleware('auth')->group(function () {
         Route::get('history', [StockHistoryController::class, 'index'])->name('history.index');
         Route::get('history/{stockMutation}', [StockHistoryController::class, 'show'])->name('history.show');
         Route::get('card/{product}', [StockHistoryController::class, 'card'])->name('card');
+    });
+
+    // Modul Sales & Bon Unit Kerja BNI (Tahap 4)
+    Route::prefix('sales')->name('sales.')->group(function () {
+        // Lookups JSON (ditempatkan sebelum parameter dinamis {sale})
+        Route::get('lookups/work-units', [SaleLookupController::class, 'workUnits'])->name('lookups.work-units');
+
+        // Header & Draft Bon
+        Route::get('/', [SaleController::class, 'index'])->name('index');
+        Route::get('create', [SaleController::class, 'create'])->name('create');
+        Route::post('/', [SaleController::class, 'store'])->name('store');
+        Route::get('{sale}/edit', [SaleController::class, 'edit'])->whereNumber('sale')->name('edit');
+        Route::get('{sale}', [SaleController::class, 'show'])->whereNumber('sale')->name('show');
+        Route::match(['put', 'patch'], '{sale}', [SaleController::class, 'update'])->whereNumber('sale')->name('update');
+        Route::delete('{sale}', [SaleController::class, 'destroy'])->whereNumber('sale')->name('destroy');
+
+        // Item Baris Draft Bon
+        Route::post('{sale}/items', [SaleItemController::class, 'store'])->whereNumber('sale')->name('items.store');
+        Route::match(['put', 'patch'], '{sale}/items/{item}', [SaleItemController::class, 'update'])->whereNumber(['sale', 'item'])->name('items.update');
+        Route::delete('{sale}/items/{item}', [SaleItemController::class, 'destroy'])->whereNumber(['sale', 'item'])->name('items.destroy');
+
+        // Posting & Pembatalan Bon
+        Route::post('{sale}/post', [SalePostingController::class, 'store'])->whereNumber('sale')->name('post');
+        Route::post('{sale}/cancel', [SaleCancellationController::class, 'store'])->whereNumber('sale')->name('cancel');
     });
 });

@@ -19,5 +19,7 @@ if (empty($args)) {
 
 array_unshift($args, 'phpunit', '--no-configuration');
 
-(new PHPUnit\TextUI\Application)->run($args);
+$exitCode = (new PHPUnit\TextUI\Application)->run($args);
+
+exit($exitCode);
 
