@@ -334,12 +334,32 @@ export function initSaleDraftCreatePage(root) {
         });
 
         card.querySelector('[data-remove-row]').addEventListener('click', () => {
-            if (!window.confirm('Hapus baris item ini dari draft Bon?')) {
+            const productSelect = card.querySelector('[data-field="product_id"]');
+            const selectedOption = productSelect?.selectedOptions?.[0];
+            const productLabel = selectedOption && productSelect?.value
+                ? selectedOption.textContent?.trim()
+                : 'baris item ini';
+
+            const removeRow = () => {
+                card.remove();
+                syncRowIndexesAndProductLocks();
+                recalculatePreview();
+            };
+
+            if (typeof window.KoperasiConfirm?.open === 'function') {
+                window.KoperasiConfirm.open({
+                    title: 'Hapus Baris Item Draft?',
+                    message: `Hapus ${productLabel} dari daftar rincian draft Bon?`,
+                    consequence: 'Baris item akan dihapus dari formulir draft ini sebelum disimpan.',
+                    confirmLabel: 'Ya, Hapus Item',
+                    cancelLabel: 'Batal',
+                    variant: 'danger',
+                    onConfirm: removeRow,
+                });
                 return;
             }
-            card.remove();
-            syncRowIndexesAndProductLocks();
-            recalculatePreview();
+
+            removeRow();
         });
 
         itemsContainer.appendChild(card);

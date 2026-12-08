@@ -117,21 +117,12 @@ export function initSaleLifecyclePage(root) {
             if (reason === '') {
                 event.preventDefault();
                 if (cancelClientErr) {
-                    cancelClientErr.textContent = 'Alasan pembatalan (cancellation_reason) wajib diisi.';
+                    cancelClientErr.textContent = 'Alasan pembatalan wajib diisi sebelum melanjutkan.';
                     cancelClientErr.classList.remove('hidden');
                 }
                 if (reasonInput instanceof HTMLElement) {
                     reasonInput.focus();
                 }
-                return;
-            }
-
-            const saleNumber = cancelForm.getAttribute('data-sale-number') || 'Bon ini';
-            const confirmed = window.confirm(
-                `Konfirmasi pembatalan penuh untuk ${saleNumber}?\n\nSeluruh transaksi Bon akan dibatalkan (bukan sebagian item) dan mutasi stok fisik barang akan dibalik secara atomik.`
-            );
-            if (!confirmed) {
-                event.preventDefault();
                 return;
             }
 

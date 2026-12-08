@@ -50,6 +50,14 @@ class Branch extends Model
     }
 
     /**
+     * Get the invoices associated with this branch.
+     */
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class, 'branch_id');
+    }
+
+    /**
      * Check if branch can be safely soft-deleted.
      * Includes active, inactive, and soft-deleted work units.
      */

@@ -2,14 +2,17 @@
 
 namespace App\Http\Controllers\Master;
 
+use App\Exceptions\CannotDeleteProductWithMutationsException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Master\StoreProductRequest;
 use App\Http\Requests\Master\UpdateProductRequest;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Unit;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class ProductController extends Controller
@@ -99,9 +102,9 @@ class ProductController extends Controller
 
     public function destroy(Product $product): RedirectResponse
     {
-        if (!$product->canBeDeleted()) {
+        if ($reason = $product->deletionBlockerReason()) {
             return redirect()->route('master.products.index')
-                ->with('error', 'Produk tidak dapat dihapus karena memiliki riwayat mutasi persediaan.');
+                ->with('error', $reason);
         }
 
         $product->delete();
@@ -112,7 +115,9 @@ class ProductController extends Controller
 
     public function trash(Request $request): View
     {
-        $query = Product::onlyTrashed()->with(['category', 'unit']);
+        $query = Product::onlyTrashed()
+            ->with(['category', 'unit'])
+            ->withCount(['stockMutations', 'saleItems']);
 
         if ($request->filled('q')) {
             $search = $request->input('q');
@@ -135,6 +140,43 @@ class ProductController extends Controller
 
         return redirect()->route('master.products.trash')
             ->with('success', "Produk '{$product->name}' berhasil dipulihkan.");
+    }
+
+    public function forceDestroy(int|string $id): RedirectResponse
+    {
+        if (!ctype_digit((string) $id) || (int) $id <= 0) {
+            abort(404);
+        }
+
+        $productId = (int) $id;
+
+        try {
+            $deletedName = DB::transaction(function () use ($productId): ?string {
+                $product = Product::onlyTrashed()
+                    ->lockForUpdate()
+                    ->findOrFail($productId);
+
+                if ($reason = $product->deletionBlockerReason()) {
+                    throw new CannotDeleteProductWithMutationsException(
+                        "Produk/Layanan '{$product->name}' tidak dapat dihapus permanen: {$reason}"
+                    );
+                }
+
+                $name = $product->name;
+                $product->forceDelete();
+
+                return $name;
+            });
+
+            return redirect()->route('master.products.trash')
+                ->with('success', "Produk/Layanan '{$deletedName}' berhasil dihapus secara permanen.");
+        } catch (CannotDeleteProductWithMutationsException $e) {
+            return redirect()->route('master.products.trash')
+                ->with('error', $e->getMessage());
+        } catch (QueryException) {
+            return redirect()->route('master.products.trash')
+                ->with('error', 'Produk/Layanan tidak dapat dihapus permanen karena masih direferensikan oleh data transaksi atau persediaan historis.');
+        }
     }
 }
 

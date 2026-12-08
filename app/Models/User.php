@@ -63,4 +63,28 @@ class User extends Authenticatable
     {
         return $this->hasMany(StockMutation::class, 'posted_by');
     }
+
+    /**
+     * Get the invoices created by the user.
+     */
+    public function createdInvoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class, 'created_by');
+    }
+
+    /**
+     * Get the invoices issued by the user.
+     */
+    public function issuedInvoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class, 'issued_by');
+    }
+
+    /**
+     * Get the invoices cancelled by the user.
+     */
+    public function cancelledInvoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class, 'cancelled_by');
+    }
 }

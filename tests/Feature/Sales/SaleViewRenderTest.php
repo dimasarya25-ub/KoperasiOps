@@ -119,7 +119,7 @@ class SaleViewRenderTest extends TestCase
             ->assertViewIs('sales.index')
             ->assertSee('Daftar Bon Unit Kerja BNI')
             ->assertSee('Belum ada transaksi Bon tercatat')
-            ->assertSee('Tahap 4: Bon &amp; Penjualan', false);
+            ->assertSee('Bon &amp; Penjualan', false);
     }
 
     public function test_sales_index_excludes_direct_sales_and_sorts_deterministically(): void

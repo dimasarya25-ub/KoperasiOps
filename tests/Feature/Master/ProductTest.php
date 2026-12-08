@@ -2,11 +2,18 @@
 
 namespace Tests\Feature\Master;
 
+use App\Exceptions\CannotDeleteProductWithMutationsException;
+use App\Models\Branch;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\Sale;
+use App\Models\SaleItem;
+use App\Models\StockMutation;
 use App\Models\Unit;
 use App\Models\User;
+use App\Models\WorkUnit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class ProductTest extends TestCase
@@ -176,6 +183,184 @@ class ProductTest extends TestCase
 
         $restoreResponse->assertRedirect(route('master.products.trash'));
         $this->assertNotSoftDeleted('products', ['id' => $product->id]);
+    }
+
+    public function test_guest_cannot_force_delete_product_and_active_product_cannot_bypass_trash(): void
+    {
+        $product = Product::create([
+            'category_id' => $this->category->id,
+            'unit_id'     => $this->unit->id,
+            'code'        => 'PRD-AKTIF',
+            'name'        => 'Produk Masih Aktif',
+            'type'        => 'goods',
+            'min_stock'   => 1,
+        ]);
+
+        // Guest ditolak
+        $this->delete(route('master.products.force-destroy', $product->id))
+            ->assertRedirect(route('login'));
+
+        // Produk yang belum masuk trash ditolak (404)
+        $this->actingAs($this->bendahara)
+            ->delete(route('master.products.force-destroy', $product->id))
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'deleted_at' => null]);
+    }
+
+    public function test_dummy_trashed_product_without_relations_can_be_permanently_deleted_and_cannot_be_restored(): void
+    {
+        $product = Product::create([
+            'category_id' => $this->category->id,
+            'unit_id'     => $this->unit->id,
+            'code'        => 'DUMMY-DEL-01',
+            'name'        => 'Produk Dummy Aman Dihapus',
+            'type'        => 'service',
+            'min_stock'   => null,
+        ]);
+
+        // 1. Soft delete terlebih dahulu
+        $this->actingAs($this->bendahara)
+            ->delete(route('master.products.destroy', $product))
+            ->assertRedirect(route('master.products.index'));
+
+        // 2. Halaman trash menampilkan Pulihkan, Hapus Permanen, dan peringatan eksplisit
+        $trashPage = $this->actingAs($this->bendahara)
+            ->get(route('master.products.trash'));
+        $trashPage->assertOk();
+        $trashPage->assertSee('Produk Dummy Aman Dihapus');
+        $trashPage->assertSee('Pulihkan');
+        $trashPage->assertSee('Hapus Permanen');
+        $trashPage->assertSee('Tindakan ini tidak dapat dipulihkan');
+
+        // 3. Hapus permanen melalui endpoint
+        $forceResponse = $this->actingAs($this->bendahara)
+            ->delete(route('master.products.force-destroy', $product->id));
+
+        $forceResponse->assertRedirect(route('master.products.trash'));
+        $forceResponse->assertSessionHas('success');
+        $this->assertDatabaseMissing('products', ['id' => $product->id]);
+
+        // 4. Produk yang sudah dihapus permanen tidak bisa dipulihkan lagi
+        $this->actingAs($this->bendahara)
+            ->post(route('master.products.restore', $product->id))
+            ->assertNotFound();
+    }
+
+    public function test_product_with_sale_transaction_history_cannot_be_permanently_deleted_and_keeps_history_intact(): void
+    {
+        $service = Product::create([
+            'category_id' => $this->category->id,
+            'unit_id'     => $this->unit->id,
+            'code'        => 'SRV-HIST-01',
+            'name'        => 'Jasa Cetak Historis',
+            'type'        => 'service',
+            'min_stock'   => null,
+        ]);
+
+        $branch = Branch::create(['name' => 'KCU Tulungagung', 'code' => 'KCU-TA', 'is_active' => true]);
+        $workUnit = WorkUnit::create(['branch_id' => $branch->id, 'name' => 'Umum', 'code' => 'UM-01', 'is_active' => true]);
+
+        $sale = Sale::create([
+            'sale_number'              => 'BON-HIST-0001',
+            'transaction_type'         => 'bon',
+            'branch_id'                => $branch->id,
+            'work_unit_id'             => $workUnit->id,
+            'pic_name'                 => 'PIC Uji',
+            'transaction_date'         => '2026-12-01',
+            'transaction_at'           => '2026-12-01 10:00:00',
+            'status'                   => 'posted',
+            'billing_status'           => 'unbilled',
+            'total_selling_amount'     => '50000.00',
+            'total_cooperative_amount' => null,
+            'total_fee_amount'         => '5000.00',
+            'created_by'               => $this->bendahara->id,
+            'posted_by'                => $this->bendahara->id,
+            'posted_at'                => now(),
+        ]);
+
+        $saleItem = SaleItem::create([
+            'sale_id'                    => $sale->id,
+            'product_id'                 => $service->id,
+            'unit_id'                    => $this->unit->id,
+            'item_type'                  => 'service',
+            'item_name_snapshot'         => $service->name,
+            'item_code_snapshot'         => $service->code,
+            'unit_name_snapshot'         => $this->unit->name,
+            'quantity'                   => 2,
+            'selling_price'              => '25000.00',
+            'cooperative_price'          => null,
+            'fee_amount'                 => '2500.00',
+            'subtotal_selling_price'     => '50000.00',
+            'subtotal_cooperative_price' => null,
+            'subtotal_fee'               => '5000.00',
+            'billing_status'             => 'unbilled',
+        ]);
+
+        // Soft delete biasa juga ikut terblokir karena sudah memiliki referensi SaleItem
+        $this->actingAs($this->bendahara)
+            ->delete(route('master.products.destroy', $service))
+            ->assertRedirect(route('master.products.index'))
+            ->assertSessionHas('error');
+
+        // Simulasikan produk tersebut sudah berada di kotak sampah (mis. data lama sebelum guard SaleItem)
+        DB::table('products')->where('id', $service->id)->update(['deleted_at' => now()]);
+
+        $trashView = $this->actingAs($this->bendahara)->get(route('master.products.trash'));
+        $trashView->assertOk();
+        $trashView->assertSee('Memiliki Riwayat (1)');
+
+        // Upaya hapus permanen via HTTP wajib diblokir dengan alasan yang jelas
+        $forceResponse = $this->actingAs($this->bendahara)
+            ->delete(route('master.products.force-destroy', $service->id));
+
+        $forceResponse->assertRedirect(route('master.products.trash'));
+        $forceResponse->assertSessionHas('error');
+
+        // Bukti data produk & transaksi historis tetap utuh 100%
+        $this->assertDatabaseHas('products', ['id' => $service->id]);
+        $this->assertDatabaseHas('sales', ['id' => $sale->id, 'sale_number' => 'BON-HIST-0001']);
+        $this->assertDatabaseHas('sale_items', ['id' => $saleItem->id, 'product_id' => $service->id, 'sale_id' => $sale->id]);
+
+        // Upaya hapus permanen langsung lewat Eloquent model juga terblokir
+        $this->expectException(CannotDeleteProductWithMutationsException::class);
+        Product::onlyTrashed()->findOrFail($service->id)->forceDelete();
+    }
+
+    public function test_product_with_stock_mutation_history_cannot_be_permanently_deleted(): void
+    {
+        $goods = Product::create([
+            'category_id' => $this->category->id,
+            'unit_id'     => $this->unit->id,
+            'code'        => 'GDS-HIST-01',
+            'name'        => 'Kertas Historis',
+            'type'        => 'goods',
+            'min_stock'   => 5,
+        ]);
+
+        $mutation = StockMutation::create([
+            'product_id'     => $goods->id,
+            'unit_id'        => $this->unit->id,
+            'mutation_type'  => 'initial_stock',
+            'direction'      => 'in',
+            'quantity'       => 10,
+            'status'         => 'posted',
+            'transaction_at' => now(),
+            'posted_at'      => now(),
+            'posted_by'      => $this->bendahara->id,
+            'created_by'     => $this->bendahara->id,
+        ]);
+
+        DB::table('products')->where('id', $goods->id)->update(['deleted_at' => now()]);
+
+        $forceResponse = $this->actingAs($this->bendahara)
+            ->delete(route('master.products.force-destroy', $goods->id));
+
+        $forceResponse->assertRedirect(route('master.products.trash'));
+        $forceResponse->assertSessionHas('error');
+
+        $this->assertDatabaseHas('products', ['id' => $goods->id]);
+        $this->assertDatabaseHas('stock_mutations', ['id' => $mutation->id, 'product_id' => $goods->id]);
     }
 }
 

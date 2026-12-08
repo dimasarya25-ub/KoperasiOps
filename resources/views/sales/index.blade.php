@@ -14,27 +14,24 @@
 @endphp
 
 <div class="space-y-6">
-    <!-- Page Header -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-            <h2 class="text-2xl font-bold text-slate-900 tracking-tight">Daftar Bon Unit Kerja BNI</h2>
-            <p class="text-sm text-slate-500 mt-1">
-                Pantau seluruh transaksi pemakaian barang dan jasa oleh unit kerja BNI beserta status pembukuan dan penagihannya.
-            </p>
-        </div>
-        <div class="flex flex-wrap items-center gap-3 self-start sm:self-auto">
-            <div class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-slate-200/80 text-xs font-medium text-slate-600 shadow-xs">
-                <span class="w-2 h-2 rounded-full bg-teal-500 shrink-0"></span>
-                <span>WIB (Asia/Jakarta)</span>
-            </div>
-            <a href="{{ route('sales.create') }}" class="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-xl text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 shadow-sm shadow-teal-600/25 transition">
+    <x-ui.page-header
+        title="Daftar Bon Unit Kerja BNI"
+        description="Pantau seluruh transaksi pemakaian barang dan jasa oleh unit kerja BNI beserta status pembukuan dan penagihannya."
+        :breadcrumbs="[
+            ['label' => 'Dashboard', 'url' => route('dashboard')],
+            ['label' => 'Bon & Penjualan'],
+        ]"
+        badge="WIB (Asia/Jakarta)"
+    >
+        <x-slot:actions>
+            <a href="{{ route('sales.create') }}" class="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 rounded-xl text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 shadow-sm shadow-teal-600/25 transition">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
                 </svg>
                 <span>Buat Bon Baru</span>
             </a>
-        </div>
-    </div>
+        </x-slot:actions>
+    </x-ui.page-header>
 
     <!-- Summary Counts (Derived strictly from active query & database) -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -75,18 +72,20 @@
 
     <!-- Filter Query Validation Alert -->
     @if(isset($filterErrors) && $filterErrors->any())
-        <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900">
-            <p class="font-bold text-amber-950 mb-1">Beberapa parameter filter tidak valid dan diabaikan:</p>
-            <ul class="list-disc list-inside space-y-0.5 text-amber-800">
+        <x-ui.alert type="warning" title="Beberapa parameter filter tidak valid dan diabaikan:">
+            <ul class="list-disc list-inside space-y-0.5 text-xs mt-1">
                 @foreach($filterErrors->all() as $err)
                     <li>{{ $err }}</li>
                 @endforeach
             </ul>
-        </div>
+        </x-ui.alert>
     @endif
 
     <!-- Filter & Search Toolbar -->
-    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+    <x-ui.card
+        title="Filter & Pencarian Bon"
+        description="Saring daftar Bon berdasarkan nomor Bon, PIC, status pembukuan, cabang BNI, atau rentang tanggal transaksi."
+    >
         <form method="GET" action="{{ route('sales.index') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
             <div>
                 <label for="filter_sale_number" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
@@ -98,7 +97,7 @@
                     name="sale_number"
                     value="{{ $filters['sale_number'] ?? '' }}"
                     placeholder="BON-202611-... / fisik"
-                    class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition"
+                    class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition"
                 >
             </div>
 
@@ -112,7 +111,7 @@
                     name="pic_name"
                     value="{{ $filters['pic_name'] ?? '' }}"
                     placeholder="Nama PIC unit kerja"
-                    class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition"
+                    class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition"
                 >
             </div>
 
@@ -123,7 +122,7 @@
                 <select
                     id="filter_status"
                     name="status"
-                    class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition"
+                    class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition"
                 >
                     <option value="">Semua Status</option>
                     <option value="draft" {{ ($filters['status'] ?? '') === 'draft' ? 'selected' : '' }}>Draft</option>
@@ -139,7 +138,7 @@
                 <select
                     id="filter_branch_id"
                     name="branch_id"
-                    class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition"
+                    class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition"
                 >
                     <option value="">Semua Cabang</option>
                     @foreach($branches as $branch)
@@ -159,7 +158,7 @@
                     type="date"
                     name="date_from"
                     value="{{ $filters['date_from'] ?? '' }}"
-                    class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition"
+                    class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition"
                 >
             </div>
 
@@ -172,13 +171,13 @@
                     type="date"
                     name="date_to"
                     value="{{ $filters['date_to'] ?? '' }}"
-                    class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition"
+                    class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition"
                 >
             </div>
 
-            <div class="sm:col-span-2 lg:col-span-6 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                <p class="text-xs text-slate-400">
-                    Menampilkan {{ $sales->total() }} dokumen Bon (urut tanggal transaksi terbaru).
+            <div class="sm:col-span-2 lg:col-span-6 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                <p class="text-xs text-slate-500">
+                    Menampilkan <span class="font-semibold text-slate-700">{{ number_format($sales->total(), 0, ',', '.') }}</span> dokumen Bon (urut tanggal transaksi terbaru).
                 </p>
                 <div class="flex items-center gap-2">
                     @if($hasActiveFilters)
@@ -192,15 +191,17 @@
                 </div>
             </div>
         </form>
-    </div>
+    </x-ui.card>
 
     <!-- Listing Container -->
-    <div class="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-xs">
+    <x-ui.card padding="p-0">
         @if($sales->isEmpty())
-            <x-sales.empty-state
+            <x-ui.empty-state
+                :type="$hasActiveFilters ? 'filtered' : 'empty'"
                 :title="$hasActiveFilters ? 'Tidak ada transaksi Bon yang cocok' : 'Belum ada transaksi Bon tercatat'"
                 :description="$hasActiveFilters ? 'Coba sesuaikan filter nomor Bon, PIC, status, cabang, atau rentang tanggal transaksi.' : 'Daftar transaksi pemakaian barang dan jasa per unit kerja BNI akan tampil di sini setelah Bon dibuat.'"
-                :resetUrl="$hasActiveFilters ? route('sales.index') : null"
+                :action-url="$hasActiveFilters ? route('sales.index') : route('sales.create')"
+                :action-label="$hasActiveFilters ? 'Reset Filter' : 'Buat Bon Baru'"
             />
         @else
             <!-- Desktop Table -->
@@ -284,9 +285,16 @@
                                 </td>
 
                                 <td class="py-3.5 px-4 text-center whitespace-nowrap align-top">
-                                    <a href="{{ route('sales.show', $sale->id) }}" class="inline-flex items-center justify-center min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-200/80 hover:bg-teal-100 transition">
-                                        Detail
-                                    </a>
+                                    <div class="inline-flex items-center justify-center gap-1.5">
+                                        <a href="{{ route('sales.show', $sale->id) }}" class="inline-flex items-center justify-center min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-200/80 hover:bg-teal-100 transition">
+                                            Detail
+                                        </a>
+                                        @if($sale->status === 'draft')
+                                            <a href="{{ route('sales.edit', $sale->id) }}" class="inline-flex items-center justify-center min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200/80 hover:bg-slate-200 transition">
+                                                Edit
+                                            </a>
+                                        @endif
+                                    </div>
                                 </td>
                             </tr>
                         @endforeach
@@ -340,20 +348,27 @@
                                 <x-sales.currency :amount="$sale->getRawOriginal('total_selling_amount') ?? $sale->total_selling_amount" class="text-sm font-bold text-slate-900" />
                                 <span class="text-[11px] text-slate-400 ml-1">({{ number_format($sale->items_count ?? 0, 0, ',', '.') }} item)</span>
                             </div>
-                            <a href="{{ route('sales.show', $sale->id) }}" class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-200 hover:bg-teal-100 transition shrink-0">
-                                Detail
-                            </a>
+                            <div class="flex items-center gap-2 shrink-0">
+                                @if($sale->status === 'draft')
+                                    <a href="{{ route('sales.edit', $sale->id) }}" class="inline-flex items-center justify-center min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200 hover:bg-slate-200 transition">
+                                        Edit
+                                    </a>
+                                @endif
+                                <a href="{{ route('sales.show', $sale->id) }}" class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-200 hover:bg-teal-100 transition">
+                                    Detail
+                                </a>
+                            </div>
                         </div>
                     </div>
                 @endforeach
             </div>
 
             @if($sales->hasPages())
-                <div class="p-4 border-t border-slate-100 bg-slate-50/50">
+                <x-slot:footer>
                     {{ $sales->links() }}
-                </div>
+                </x-slot:footer>
             @endif
         @endif
-    </div>
+    </x-ui.card>
 </div>
 @endsection

@@ -1,6 +1,12 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Billing\InvoiceCandidateController;
+use App\Http\Controllers\Billing\InvoiceController;
+use App\Http\Controllers\Billing\InvoiceIssuanceController;
+use App\Http\Controllers\Billing\InvoicePdfController;
+use App\Http\Controllers\Billing\InvoiceSaleController;
 use App\Http\Controllers\Inventory\InitialStockController;
 use App\Http\Controllers\Inventory\StockAdjustmentController;
 use App\Http\Controllers\Inventory\StockHistoryController;
@@ -49,17 +55,7 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-    Route::get('/dashboard', function () {
-        $stats = [
-            'products_count' => \App\Models\Product::count(),
-            'categories_count' => \App\Models\Category::count(),
-            'units_count' => \App\Models\Unit::count(),
-            'branches_count' => \App\Models\Branch::count(),
-            'work_units_count' => \App\Models\WorkUnit::count(),
-            'suppliers_count' => \App\Models\Supplier::count(),
-        ];
-        return view('dashboard', compact('stats'));
-    })->name('dashboard');
+    Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
     // Modul Master Data (Tahap 2)
     Route::prefix('master')->name('master.')->group(function () {
@@ -90,7 +86,8 @@ Route::middleware('auth')->group(function () {
 
         // Products
         Route::get('products/trash', [ProductController::class, 'trash'])->name('products.trash');
-        Route::post('products/{id}/restore', [ProductController::class, 'restore'])->name('products.restore');
+        Route::post('products/{id}/restore', [ProductController::class, 'restore'])->whereNumber('id')->name('products.restore');
+        Route::delete('products/{id}/force', [ProductController::class, 'forceDestroy'])->whereNumber('id')->name('products.force-destroy');
         Route::resource('products', ProductController::class)->except(['show']);
     });
 
@@ -147,5 +144,29 @@ Route::middleware('auth')->group(function () {
         // Posting & Pembatalan Bon
         Route::post('{sale}/post', [SalePostingController::class, 'store'])->whereNumber('sale')->name('post');
         Route::post('{sale}/cancel', [SaleCancellationController::class, 'store'])->whereNumber('sale')->name('cancel');
+    });
+
+    // Modul Billing & Penagihan Cabang BNI (Tahap 5 — P5.3 HTTP Boundary)
+    Route::prefix('billing')->name('billing.')->group(function () {
+        // Kandidat Tagihan (Level Bon Utuh)
+        Route::get('candidates', [InvoiceCandidateController::class, 'index'])->name('candidates.index');
+
+        // Daftar, Detail & Draft Invoice
+        Route::get('invoices', [InvoiceController::class, 'index'])->name('invoices.index');
+        Route::get('invoices/create', [InvoiceController::class, 'create'])->name('invoices.create');
+        Route::post('invoices', [InvoiceController::class, 'store'])->name('invoices.store');
+        Route::get('invoices/{invoice}/edit', [InvoiceController::class, 'edit'])->whereNumber('invoice')->name('invoices.edit');
+        Route::get('invoices/{invoice}/preview', [InvoiceController::class, 'preview'])->whereNumber('invoice')->name('invoices.preview');
+        Route::get('invoices/{invoice}/pdf', InvoicePdfController::class)->whereNumber('invoice')->name('invoices.pdf');
+        Route::get('invoices/{invoice}', [InvoiceController::class, 'show'])->whereNumber('invoice')->name('invoices.show');
+        Route::match(['put', 'patch'], 'invoices/{invoice}', [InvoiceController::class, 'update'])->whereNumber('invoice')->name('invoices.update');
+        Route::delete('invoices/{invoice}', [InvoiceController::class, 'destroy'])->whereNumber('invoice')->name('invoices.destroy');
+
+        // Pengelolaan Bon Utuh pada Draft Invoice
+        Route::post('invoices/{invoice}/sales', [InvoiceSaleController::class, 'store'])->whereNumber('invoice')->name('invoices.sales.store');
+        Route::delete('invoices/{invoice}/sales/{sale}', [InvoiceSaleController::class, 'destroy'])->whereNumber(['invoice', 'sale'])->name('invoices.sales.destroy');
+
+        // Penerbitan Invoice (Issuance)
+        Route::post('invoices/{invoice}/issue', [InvoiceIssuanceController::class, 'store'])->whereNumber('invoice')->name('invoices.issue');
     });
 });

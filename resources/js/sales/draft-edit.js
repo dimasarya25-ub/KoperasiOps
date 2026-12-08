@@ -335,11 +335,8 @@ export function initSaleDraftEditPage(root) {
             }
         });
 
-        deleteBtn?.addEventListener('click', async () => {
+        const executeDeleteItem = async () => {
             if (deleteBtn.disabled) return;
-            if (!window.confirm('Hapus item ini dari draft Bon di server?')) {
-                return;
-            }
 
             deleteBtn.disabled = true;
             const prevText = deleteBtn.textContent;
@@ -358,14 +355,11 @@ export function initSaleDraftEditPage(root) {
 
                 const payload = await response.json().catch(() => ({}));
                 if (!response.ok) {
-                    showFeedbackBanner(
-                        cardFeedback,
-                        'error',
-                        extractErrorMessage(payload, 'Gagal menghapus item dari server.')
-                    );
+                    const errMsg = extractErrorMessage(payload, 'Gagal menghapus item dari server.');
+                    showFeedbackBanner(cardFeedback, 'error', errMsg);
                     deleteBtn.disabled = false;
                     deleteBtn.textContent = prevText;
-                    return;
+                    throw new Error(errMsg);
                 }
 
                 if (payload?.data) {
@@ -378,11 +372,39 @@ export function initSaleDraftEditPage(root) {
                 refreshEmptyAndProductLocks();
                 recalculateEditPreviews();
                 showFeedbackBanner(itemGlobalFeedback, 'success', payload.message || 'Item berhasil dihapus dari server.');
-            } catch {
-                showFeedbackBanner(cardFeedback, 'error', 'Koneksi terputus saat menghapus item.');
-                deleteBtn.disabled = false;
-                deleteBtn.textContent = prevText;
+            } catch (error) {
+                if (card.isConnected) {
+                    const message = error instanceof Error && error.message
+                        ? error.message
+                        : 'Koneksi terputus saat menghapus item.';
+                    showFeedbackBanner(cardFeedback, 'error', message);
+                    deleteBtn.disabled = false;
+                    deleteBtn.textContent = prevText;
+                    throw error instanceof Error ? error : new Error(message);
+                }
             }
+        };
+
+        deleteBtn?.addEventListener('click', () => {
+            if (deleteBtn.disabled) return;
+
+            const itemTitle = card.querySelector('[data-snapshot-title]')?.textContent?.trim() || 'item ini';
+
+            if (typeof window.KoperasiConfirm?.open === 'function') {
+                window.KoperasiConfirm.open({
+                    title: `Hapus Item "${itemTitle}"?`,
+                    message: 'Item ini akan langsung dihapus dari draft Bon di server.',
+                    consequence: 'Subtotal baris dan total nominal draft Bon di server akan diperbarui setelah penghapusan berhasil.',
+                    confirmLabel: 'Ya, Hapus Item',
+                    cancelLabel: 'Batal',
+                    loadingLabel: 'Menghapus Item...',
+                    variant: 'danger',
+                    onConfirm: executeDeleteItem,
+                });
+                return;
+            }
+
+            executeDeleteItem().catch(() => {});
         });
     }
 

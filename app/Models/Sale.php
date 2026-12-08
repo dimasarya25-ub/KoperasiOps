@@ -132,6 +132,14 @@ class Sale extends Model
     }
 
     /**
+     * Get the invoice items referencing this sale.
+     */
+    public function invoiceItems(): HasMany
+    {
+        return $this->hasMany(InvoiceItem::class, 'sale_id');
+    }
+
+    /**
      * Scope for Bon transactions.
      */
     public function scopeBon($query)

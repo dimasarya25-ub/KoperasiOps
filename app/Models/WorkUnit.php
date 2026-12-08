@@ -52,6 +52,14 @@ class WorkUnit extends Model
     }
 
     /**
+     * Get the invoice items associated with this work unit.
+     */
+    public function invoiceItems(): HasMany
+    {
+        return $this->hasMany(InvoiceItem::class, 'work_unit_id');
+    }
+
+    /**
      * Scope for active records.
      */
     public function scopeActive($query)

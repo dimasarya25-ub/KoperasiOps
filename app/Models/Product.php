@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Exceptions\CannotChangeProductUnitException;
+use App\Exceptions\CannotDeleteProductWithMutationsException;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -52,27 +54,49 @@ class Product extends Model
 
         static::updating(function (Product $product) {
             if ($product->isDirty('unit_id') && $product->stockMutations()->exists()) {
-                throw new \App\Exceptions\CannotChangeProductUnitException(
+                throw new CannotChangeProductUnitException(
                     'Satuan dasar produk tidak dapat diubah karena produk telah memiliki riwayat transaksi mutasi stok.'
                 );
             }
         });
 
         static::deleting(function (Product $product) {
-            if (!$product->canBeDeleted()) {
-                throw new \App\Exceptions\CannotDeleteProductWithMutationsException(
-                    'Produk tidak dapat dihapus karena memiliki riwayat mutasi persediaan.'
-                );
+            $reason = $product->deletionBlockerReason();
+            if ($reason !== null) {
+                throw new CannotDeleteProductWithMutationsException($reason);
             }
         });
     }
 
     /**
-     * Check if product can be safely deleted.
+     * Get the human-readable reason why this product cannot be deleted, or null if safe.
+     */
+    public function deletionBlockerReason(): ?string
+    {
+        $hasStockMutations = $this->stockMutations()->exists();
+        $hasSaleItems = $this->saleItems()->exists();
+
+        if ($hasStockMutations && $hasSaleItems) {
+            return 'Produk/Layanan tidak dapat dihapus karena masih memiliki riwayat mutasi persediaan dan riwayat transaksi penjualan/Bon.';
+        }
+
+        if ($hasStockMutations) {
+            return 'Produk/Layanan tidak dapat dihapus karena memiliki riwayat mutasi persediaan.';
+        }
+
+        if ($hasSaleItems) {
+            return 'Produk/Layanan tidak dapat dihapus karena masih memiliki riwayat transaksi penjualan atau Bon.';
+        }
+
+        return null;
+    }
+
+    /**
+     * Check if product can be safely deleted (soft delete or permanent delete).
      */
     public function canBeDeleted(): bool
     {
-        return !$this->stockMutations()->exists();
+        return $this->deletionBlockerReason() === null;
     }
 
     /**
@@ -97,6 +121,14 @@ class Product extends Model
     public function stockMutations(): HasMany
     {
         return $this->hasMany(StockMutation::class);
+    }
+
+    /**
+     * Get the sale/bon line items referencing this product.
+     */
+    public function saleItems(): HasMany
+    {
+        return $this->hasMany(SaleItem::class);
     }
 
     /**

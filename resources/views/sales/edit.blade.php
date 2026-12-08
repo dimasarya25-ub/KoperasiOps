@@ -30,36 +30,32 @@
     data-initial-work-unit-id="{{ $selectedWorkUnitId }}"
     data-products='@json($productsPayload)'
 >
-    <!-- Header Bar -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div class="flex items-start sm:items-center gap-3 min-w-0">
-            <a href="{{ route('sales.show', $sale->id) }}" class="inline-flex items-center justify-center w-10 h-10 rounded-xl text-slate-500 bg-white border border-slate-200 hover:text-slate-800 hover:bg-slate-50 transition shrink-0" title="Lihat Detail Draft">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                </svg>
-            </a>
-            <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
-                    <h2 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-                        Edit Draft Bon #{{ $sale->id }}
-                    </h2>
-                    <x-sales.status-badge type="status" :value="$sale->status" />
-                </div>
-                <p class="text-xs text-slate-500 mt-1">
-                    Nomor Bon resmi belum diterbitkan pada status Draft. Setiap penyimpanan header dan item diproses langsung oleh server sebagai request terpisah.
-                </p>
-            </div>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+    <x-ui.page-header
+        :title="'Edit Draft Bon #' . $sale->id"
+        description="Nomor Bon resmi belum diterbitkan pada status Draft. Setiap penyimpanan header dan item diproses langsung oleh server sebagai operasi terpisah."
+        :breadcrumbs="[
+            ['label' => 'Dashboard', 'url' => route('dashboard')],
+            ['label' => 'Bon & Penjualan', 'url' => route('sales.index')],
+            ['label' => 'Draft #' . $sale->id, 'url' => route('sales.show', $sale->id)],
+            ['label' => 'Edit Draft'],
+        ]"
+        badge="Draft Only"
+    >
+        <x-slot:actions>
             <a href="{{ route('sales.show', $sale->id) }}" class="inline-flex items-center justify-center min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-200 hover:bg-teal-100 transition">
                 Lihat Detail
             </a>
             <a href="{{ route('sales.index') }}" class="inline-flex items-center justify-center min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 shadow-xs transition">
                 Kembali ke Daftar
             </a>
-        </div>
-    </div>
+        </x-slot:actions>
+    </x-ui.page-header>
+
+    <x-ui.alert type="info" title="Pengeditan Hanya Tersedia pada Status Draft">
+        <p class="text-xs leading-relaxed mt-0.5">
+            Ubah informasi header, perbarui rincian item, atau tambahkan item baru sebelum melakukan Posting. Setelah Bon diposting, seluruh data dan nominal akan dikunci.
+        </p>
+    </x-ui.alert>
 
     <!-- BigInt Notice & Inactive Reference Warnings -->
     <div id="bigIntSupportAlert" class="hidden rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900">
@@ -67,25 +63,23 @@
     </div>
 
     @if(($sale->branch && !$sale->branch->is_active) || ($sale->workUnit && !$sale->workUnit->is_active))
-        <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-950">
-            <p class="font-bold">Perhatian Referensi Master Nonaktif:</p>
-            <p class="mt-0.5 text-amber-800">
+        <x-ui.alert type="warning" title="Perhatian Referensi Master Nonaktif:">
+            <p class="text-xs mt-0.5">
                 Cabang ({{ $sale->branch?->name ?? '—' }}) atau Unit Kerja ({{ $sale->workUnit?->name ?? '—' }}) yang sebelumnya tersimpan saat ini berstatus nonaktif. Pilih Cabang dan Unit Kerja aktif sebelum memposting Bon.
             </p>
-        </div>
+        </x-ui.alert>
     @endif
 
     <!-- Authoritative Server Financial Summary vs Live Unsaved Preview -->
-    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-            <div>
-                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">Ringkasan Total Finansial</h3>
-                <p class="text-[11px] text-slate-400 mt-0.5">Nilai otoritatif diambil dari database setelah tiap operasi simpan/hapus berhasil.</p>
-            </div>
-            <span class="text-xs font-semibold text-slate-600">
-                <span id="serverItemCount">{{ $sale->items->count() }}</span> baris tersimpan
+    <x-ui.card
+        title="Ringkasan Total Finansial"
+        description="Nilai otoritatif diambil dari database setelah tiap operasi simpan/hapus berhasil."
+    >
+        <x-slot:headerActions>
+            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                <span id="serverItemCount" class="mr-1">{{ $sale->items->count() }}</span> baris tersimpan
             </span>
-        </div>
+        </x-slot:headerActions>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
@@ -118,7 +112,7 @@
                 </span>
             </div>
         </div>
-    </div>
+    </x-ui.card>
 
     <!-- Header Edit Form Card (PATCH /sales/{sale}) -->
     <form id="editHeaderForm" method="POST" action="{{ route('sales.update', $sale->id) }}" class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
@@ -440,6 +434,15 @@
 
         <div class="p-5 sm:p-6 space-y-4">
             <div id="newItemFeedbackBanner" class="hidden"></div>
+
+            @if($products->isEmpty())
+                <x-ui.alert type="warning" title="Belum Ada Produk / Layanan Aktif">
+                    <p class="text-xs mt-0.5">
+                        Saat ini belum ada produk aktif di Master Data yang dapat ditambahkan ke draft.
+                        <a href="{{ route('master.products.index') }}" class="font-semibold underline ml-1">Kelola Master Produk &rarr;</a>
+                    </p>
+                </x-ui.alert>
+            @endif
 
             <div class="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4">
                 <div class="md:col-span-5">

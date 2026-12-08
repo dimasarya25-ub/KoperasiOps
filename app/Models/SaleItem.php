@@ -6,6 +6,8 @@ use DomainException;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class SaleItem extends Model
 {
@@ -107,6 +109,22 @@ class SaleItem extends Model
     public function stockMutation(): BelongsTo
     {
         return $this->belongsTo(StockMutation::class, 'stock_mutation_id');
+    }
+
+    /**
+     * Get all historical invoice items referencing this sale item.
+     */
+    public function invoiceItems(): HasMany
+    {
+        return $this->hasMany(InvoiceItem::class, 'sale_item_id');
+    }
+
+    /**
+     * Get the active claimed invoice item (if currently billed on an issued invoice).
+     */
+    public function activeInvoiceItem(): HasOne
+    {
+        return $this->hasOne(InvoiceItem::class, 'active_sale_item_id');
     }
 
     /**
