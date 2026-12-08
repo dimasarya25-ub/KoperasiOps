@@ -1,7 +1,7 @@
 # SESSION HISTORY — Rekam Jejak Percakapan & Pekerjaan KoperasiOps
 
-> **Status Dokumen:** Chronological Work & Audit Log (Diperbarui Pasca Milestone 4.4.3)
-> **Terakhir Diperbarui:** 25 November 2026
+> **Status Dokumen:** Chronological Work & Audit Log (Diperbarui Pasca Implementasi `TBD-07`)
+> **Terakhir Diperbarui:** 02 Desember 2026
 > **Catatan:** Sesi terdahulu direkonstruksi dari jejak artefak direktori, metadata file di `docs/`, dan prompt ringkasan pengguna. Sesi saat ini diverifikasi langsung dari log transkrip aktif.
 
 ---
@@ -307,3 +307,114 @@
   - `InvoiceCancellationService`: memverifikasi & memulihkan keseluruhan item Bon terkait secara konsisten menjadi `'unbilled'`.
   - **Audit Constraint Database:** Menganalisis bahwa `uq_invoice_items_active_sale_item` menjaga keunikan per `sale_item_id`, sementara jaminan satu Bon utuh tidak terpecah antar-invoice dipegang oleh lock pesimistik `Sale (id ASC)` + validasi kelengkapan di service + kolom `sale_id` pada `invoice_items` (menjaga tetap 3 tabel tanpa bloat tabel ke-4).
 - **TBD yang Tetap Terbuka:** `TBD-07`, `TBD-08`, `TBD-11`, `TBD-P5-A`, serta `TBD-P5-B` (`Alt 3B` tetap berstatus `[RECOMMENDATION]` hingga disetujui eksplisit).
+
+---
+
+## Milestone P5.1 & P5.1.1 — Billing Additive Migrations, Eloquent Models & MySQL Verification (30 November – 01 Desember 2026)
+
+### Ringkasan Eksekusi
+- **Additive Migrations (Batch `[5]` MySQL `koperasi_ops`):**
+  1. `2026_11_30_000001_create_document_number_sequences_table.php` — satu sequence bersama (`sequence_key`, `period`, `current_sequence` default `0`, `UNIQUE(sequence_key, period)`) untuk pola referensi nota `Tla./KSC/{nomor}` dan surat pengantar `TLA/KSC/{nomor}` (bukti `122–125`, `128`, `129`), tanpa menebak atau mengisi counter awal ke `130`.
+  2. `2026_11_30_000002_create_invoices_table.php` — `invoice_number` nullable unique, `branch_id` (`FK -> branches.id RESTRICT`), `payment_status` nullable, `total_cooperative_amount` nullable tanpa default `0.00`, `DECIMAL(15,2)`, tanpa unique constraint `(branch_id, period)`.
+  3. `2026_11_30_000003_create_invoice_items_table.php` — `invoice_id` (`RESTRICT`), `sale_id` (`FK -> sales.id RESTRICT`), `sale_item_id` (`FK -> sale_items.id RESTRICT`), `active_sale_item_id` nullable unique (`uq_invoice_items_active_sale_item`), `UNIQUE(invoice_id, sale_item_id)`, `cooperative_price`/`subtotal_cooperative_price` nullable tanpa koersi `0.00`, serta index cabang/unit/relasi sumber.
+- **Eloquent Models & Relasi:** Membuat `DocumentNumberSequence`, `Invoice`, dan `InvoiceItem` beserta relasi invers pada `Branch`, `WorkUnit`, `Sale`, `SaleItem`, dan `User` tanpa logika bisnis issuance/cancellation/payment maupun perubahan destruktif terhadap Phase 4.
+- **Verifikasi MySQL Langsung & Audit `active_sale_item_id` (P5.1.1):**
+  - Verifikasi langsung `SHOW CREATE TABLE` dan `information_schema` (`COLUMNS` & `REFERENTIAL_CONSTRAINTS`) di MySQL `koperasi_ops`: seluruh FK, unique constraints, kolom nullable, presisi `decimal(15,2)`, dan index terpasang sesuai desain.
+  - Teraudit bahwa `invoice_items.active_sale_item_id` bertipe `bigint(20) unsigned DEFAULT NULL` dengan `UNIQUE KEY uq_invoice_items_active_sale_item` dan **tidak** memiliki FK langsung ke `sale_items.id` (FK referensial dijaga oleh `sale_item_id -> sale_items.id ON DELETE RESTRICT`); untuk P5.2, nilai `active_sale_item_id` wajib dikunci identik `= sale_item_id` (atau `NULL`) oleh domain service/model guard tanpa mengubah migration P5.1 yang sudah berjalan.
+- **Pengujian Otomatis:** `InvoiceSchemaTest` (**13 tests, 116 assertions PASS**) dan full suite `php tests/runner.php` (**327 tests, 2.209 assertions PASS**).
+- **Tahap Berikutnya:** **P5.2 — Core Billing Domain Services** (setelah konfirmasi keputusan operasional terbuka, dengan aturan **Whole-Bon Billing** tetap dipertahankan).
+
+---
+
+## Milestone P5.2.1, P5.2.2 & P5.2.3 — Core Candidate, Draft, Issuance Services & Lock-on-Issue Finalization (01 Desember 2026)
+
+### Ringkasan Eksekusi
+- **P5.2.1 (Candidate & Draft Services):** Mengimplementasikan `InvoiceCandidateQueryService` (predikat strict `'bon'`/`'posted'`/`'unbilled'`, 100% item unbilled, tanpa klaim aktif, aman `ONLY_FULL_GROUP_BY`, pagination + eager load), `InvoiceFinancialCalculator` (BCMath skala 2, melestarikan `NULL` pada `cooperative_price`/`total_cooperative_amount`, tanpa mengarang Fee KOP jasa `TBD-08`), serta `InvoiceDraftService` (Whole-Bon add/remove, single-branch guard, draft tanpa kunci `SaleItem` & `active_sale_item_id = NULL`, tanpa mutasi Bon sumber, proteksi invoice non-draft).
+- **P5.2.2 (Issuance & Document Number Services):** Mengimplementasikan `DocumentNumberService` (`Tla./KSC/{nomor}` & `TLA/KSC/{nomor}` berbasis shared sequence `document_number_sequences`, menolak aman jika sequence belum terkonfigurasi tanpa menebak `130` maupun kebijakan reset `TBD-07`), `SaleBillingStatusProjector`, dan `InvoiceIssuanceService` (lock order deterministik `Invoice -> InvoiceItem (ASC) -> Sale (ASC) -> ALL SaleItem (ASC) -> DocumentNumberSequence`, validasi kelengkapan Whole-Bon 100% sebelum mutasi, klaim atomik `active_sale_item_id = sale_item_id`, pembaruan `sale_items` & `sales` ke `'billed'`, rollback penuh bila gagal).
+- **P5.2.3 (`TBD-P5-B` DECIDED & MySQL Acceptance):**
+  - Menetapkan **`TBD-P5-B` (`Alt 3B — Lock-on-Issue`) menjadi `DECIDED`**: draft tidak memiliki klaim aktif, klaim dibuat atomik saat issuance, unique constraint `active_sale_item_id` menjadi perlindungan anti-double billing, konflik issuance menyebabkan rollback penuh, dan klaim hanya dilepaskan melalui mekanisme cancellation yang nantinya disetujui (`TBD-11`).
+  - Memverifikasi langsung pada MySQL `koperasi_ops` (`ONLY_FULL_GROUP_BY` aktif) dengan data terisolasi (clean-up presisi menjaga baseline `users=1, categories=1, units=1, products=1`): candidate pagination/summary, draft tanpa klaim aktif, issuance atomik (`Tla./KSC/1`), penolakan re-issue (`InvalidInvoiceStateException`), two-draft conflict (`Tla./KSC/2` vs ditolak), rollback kegagalan tengah proses, serta **uji race 2 koneksi MySQL independen paralel** (`proc_open`: 1 `ISSUED` `Tla./KSC/3` + 1 `CLAIMED_REJECTED`).
+- **Pengujian Otomatis:** Total full regression suite **351 tests, 2.351 assertions PASS 100%** (314 Phase 1–4 + 37 Billing tests).
+- **Tahap Berikutnya:** Menunggu review sebelum **P5.3 (HTTP Layer)**; `TBD-07`, `TBD-08`, `TBD-11`, dan `TBD-P5-A` tetap terbuka.
+
+---
+
+## Milestone P5.3, P5.4 & P5.5 — Billing HTTP Boundary, Minimalist UI MVP, Integration Acceptance, MySQL Acceptance & Security Audit (01 Desember 2026)
+
+### Ringkasan Eksekusi
+- **P5.3 (Billing HTTP Boundary):** Mengimplementasikan 7 FormRequests (`FilterInvoiceCandidatesRequest`, `FilterInvoicesRequest`, `StoreInvoiceDraftRequest`, `UpdateInvoiceDraftRequest`, `AttachInvoiceSalesRequest`, `DetachInvoiceSaleRequest`, `IssueInvoiceRequest`), 4 Controllers (`InvoiceCandidateController`, `InvoiceController`, `InvoiceSaleController`, `InvoiceIssuanceController`), serta 12 rute `billing.*` terproteksi `auth` di `routes/web.php` tanpa rute `cancel`/`void`/`payment`/`pdf`/`cover-letter`. Menegakkan pelarangan eksplisit `sequence_key` dan `sequence_period` (serta field siklus hidup/kalkulasi/parsial lain) melalui `BaseBillingRequest::PROHIBITED_LIFECYCLE_FIELDS`.
+- **P5.4 (Billing MVP UI Minimalis):** Menyusun UI Blade + Tailwind CSS 4 + Vanilla JS (`resources/js/billing/billing-ui.js`, `components/billing/status-badge.blade.php`, `components/billing/currency.blade.php` dengan nilai `NULL` tampil sebagai `—`, `candidates/index.blade.php`, `invoices/index.blade.php`, `invoices/create.blade.php`, `invoices/edit.blade.php`, `invoices/show.blade.php`, `invoices/preview.blade.php`, aktivasi sidebar `Penagihan (Tahap 5)`). Memperbaiki binding atribut `<x-billing.currency :value="..." />` dan nama kolom snapshot `InvoiceItem` (`transaction_date_snapshot`, `selling_price`, `cooperative_price`, `subtotal_selling_price`, `subtotal_cooperative_price`, `subtotal_fee`) agar seluruh nominal & snapshot tampil utuh.
+- **P5.5 (End-to-End Acceptance, MySQL Acceptance & Security Audit):**
+  - Menambahkan `tests/Feature/Billing/BillingIntegrationAcceptanceTest.php` (alur E2E Whole-Bon + anti-double billing + security audit HTTP/model).
+  - Verifikasi langsung pada MySQL `koperasi_ops` dengan data terisolasi (baseline sebelum & sesudah cleanup identik: `users=1, invoices=0, sales=0, doc_seq=0`): `ONLY_FULL_GROUP_BY` aktif, candidate pagination/summary PASS, agregasi status `invoices` PASS, preservasi `total_cooperative_amount = NULL`, rollback gagal sequence, dan **race 2 koneksi MySQL independen paralel** (`ISSUED` `Tla./KSC/1` vs `CLAIMED_REJECTED`).
+  - Security audit memverifikasi autentikasi seluruh 12 rute `billing.*`, validasi server-side ketat, proteksi mass assignment & `UNSAFE_OLD_INPUT_FIELDS`, pelarangan kontrol HTTP `sequence_key`/`sequence_period`, penolakan lintas cabang/item parsial/non-posted Bon, immutability invoice `issued`, dan ketiadaan kebocoran data sensitif.
+- **Hasil Verifikasi Otomatis Final:** `npm run build` PASS; `php tests/runner.php` **OK (365 tests, 2.753 assertions PASS 100%)** (termasuk **51 tests, 660 assertions** modul Billing); `git diff --check` **0 errors**.
+- **Status UAT & Blocker Terbuka:** Blocker `TBD-07` (counter awal & reset sequence), `TBD-08` (Fee KOP layanan jasa & nullable `cooperative_price`), `TBD-11` (kebijakan cancellation/void), dan `TBD-P5-A` tetap terbuka. Pengguna kemudian menyatakan **Phase 5 — Billing MVP COMPLETE & ACCEPTED (UAT sudah oke)**.
+
+---
+
+## Pemeliharaan Master Data (`Hapus Permanen Produk`) & Phase 6 P6.0 Discovery, Technical Design & Final Alignment (01 Desember 2026)
+
+### 1. Fitur Hapus Permanen Produk & Layanan (`/master/products/trash`)
+- **Implementasi:** Menambahkan relasi `saleItems()` serta `deletionBlockerReason()` / guard `canBeDeleted()` pada `app/Models/Product.php` (melindungi referensi `stockMutations` maupun `saleItems`), rute `DELETE master/products/{id}/force` (`master.products.force-destroy`) dengan `->whereNumber('id')`, method `ProductController::forceDestroy()` berbasis `DB::transaction` + `onlyTrashed()->lockForUpdate()`, serta tombol **Hapus Permanen** + modal konfirmasi eksplisit di `resources/views/master/products/trash.blade.php` sambil tetap mempertahankan aksi **Pulihkan**.
+- **Pengujian:** Menambahkan skenario hapus permanen produk dummy tanpa relasi, blokir transaksi historis (`sale_items` & `stock_mutations`), integritas data historis, dan penolakan bypass trash pada `tests/Feature/Master/ProductTest.php` (`12 tests, 62 assertions PASS`), dengan full regression suite **`369 tests, 2.786 assertions PASS`**.
+
+### 2. Phase 6 — `P6.0` Discovery, Audit Referensi, Technical Design & Penyelarasan Dokumen
+- **Audit Dokumen vs Kode & Runtime:** Memverifikasi `PHP 8.2.12`, `Laravel 12.70.2`, belum adanya package PDF di `composer.json`, ketersediaan modul `dom/mbstring/xml/zlib/bcmath`, serta belum aktifnya ekstensi `gd` pada `php -m` (berdampak pada pemrosesan gambar raster seperti logo/cap pada DomPDF, sementara PDF teks & tabel HTML/CSS dasar tidak memerlukan rasterisasi gambar).
+- **Inspeksi Referensi Stakeholder:** Mengaudit langsung 6 foto Nota Tagihan (`122, 123, 124, 125, 127, 129`), 1 foto Surat Pengantar (`TLA/KSC/ 128`), serta 3 PDF Kartu Persediaan. Menemukan ketiadaan tabel/kolom persisten untuk Surat Pengantar (untuk cetak ulang idempoten) dan mencatat variasi `(file kop)` vs eksternal, perbedaan tabel ATK vs Air Minum, serta seluruh parameter privat (`TBD-17`, `TBD-18`, kop surat) yang dilarang di-hardcode.
+- **Penyelarasan Penamaan Dokumen P6.0:** Menyatukan nama dokumen discovery menjadi `docs/phase6-document-generator-discovery.md` (selaras konvensi proyek dan penamaan fase `Document Generator`) beserta rancangan `docs/phase6-document-generator-technical-design.md`, lalu menyinkronkan `CURRENT_STATE.md`, `NEXT_TASK.md`, `ROADMAP.md`, `SESSION_HISTORY.md`, dan `README.md` dengan mempertahankan Phase 5 **`COMPLETE & ACCEPTED`** dan menegaskan **P6.1 belum dimulai**.
+
+---
+
+## Milestone P6.1 — PDF Nota Tagihan: Core Implementation (01 Desember 2026)
+
+### Ringkasan Eksekusi
+- **Library PDF & Verifikasi Runtime:** Memasang `barryvdh/laravel-dompdf` (`v3.1.2`, mengunci `dompdf/dompdf v3.1.6`) yang kompatibel dengan `PHP 8.2.12` dan `Laravel 12.70.2`. Template disusun dari HTML/CSS/teks & tabel murni tanpa gambar raster sehingga tidak membutuhkan aktivasi `ext-gd`.
+- **Implementasi Kode P6.1 (Tanpa Migration Baru / Tanpa Ubah Kontrak Phase 5):**
+  - `app/Services/Documents/IndonesianTerbilangFormatter.php` — konversi Rupiah & terbilang Bahasa Indonesia berbasis string/BCMath tanpa `float`.
+  - `app/Services/Documents/InvoicePdfDataBuilder.php` — validasi khusus status `issued` (menolak `draft`/`cancelled`), pembacaan snapshot murni dari `invoices` & `invoice_items` (`getRawOriginal()`), pelestarian `NULL` menjadi `—`, dan preservasi unit kerja per item.
+  - `app/Http/Controllers/Billing/InvoicePdfController.php` & rute `GET billing/invoices/{invoice}/pdf` (`billing.invoices.pdf`, middleware `auth`).
+  - `resources/views/billing/invoices/pdf.blade.php` — 1 template standar Nota Tagihan **A4 Landscape** mengikuti 6 baseline stakeholder (`122, 123, 124, 125, 127, 129`) dengan header 2 tingkat (`Harga BNI Satuan/Jumlah`, `Harga Koperasi Satuan/Jumlah`, `Fee KOP Jumlah`, `Keterangan Unit Kerja`), baris `TOTAL BNI`/`TOTAL KOPERASI`/`TOTAL FEE KOP`, serta ruang tanda tangan kosong `Tulungagung, ...` / `KOPERASI PEGAWAI SWADHARMA BNI`.
+  - `resources/views/billing/invoices/show.blade.php` — tombol `Cetak PDF Nota Tagihan` & `Unduh PDF` khusus untuk status `issued`.
+- **Pengujian & Pemeriksaan Visual:** `IndonesianTerbilangFormatterTest`, `InvoicePdfTest`, `BillingRoutesTest` (`10 tests, 248 assertions PASS`), full regression suite **`377 tests, 2.859 assertions PASS`**, plus inspeksi visual PDF hasil DomPDF (`1 halaman` & `5 halaman / 35 item`) mengonfirmasi header tabel berulang, posisi total & pengesahan bersih tanpa tumpang tindih.
+- **Future Scope Tetap Ditunda:** Surat Pengantar PDF (`128`), variasi nota eksternal BNI, Kartu Persediaan PDF, arsip/versioning PDF, rekening/pejabat (`TBD-17/18`), serta seluruh `TBD` eksisting & baru. **Berhenti setelah P6.1 menunggu evaluasi.**
+
+---
+
+## Cross-Phase UI/UX Consistency & Operational Polish Audit (`UIX.0` — Read-Only, 01 Desember 2026)
+
+### Ringkasan Eksekusi
+- **Cakupan Audit:** Melakukan inspeksi menyeluruh *read-only* terhadap **94 route** (`php artisan route:list --except-vendor`), **52 file Blade**, **8 file JavaScript**, serta konsistensi navigasi, bahasa, ketersediaan aksi prasyarat, dan mode cetak di seluruh modul Phase 1–6.
+- **Temuan Utama yang Diverifikasi:**
+  1. `resources/views/inventory/adjustment/create.blade.php:29-32` menampilkan sintaks LaTeX mentah (`$\Delta = ...$`) dan `No-Op`.
+  2. `resources/views/dashboard.blade.php` & fallback navbar `layouts/app.blade.php:244` masih menampilkan kondisi Phase 1/2 (`Tahap 2: Master Data`, `Tahap 3 Menunggu`, `— mutasi stok`, `Peta Tahapan` berhenti di Tahap 3).
+  3. Penanda `Tahap 1`–`Tahap 6` antar `guest.blade.php`, `app.blade.php` (termasuk `Laporan PDF (Tahap 6)` nonaktif padahal `billing.invoices.pdf` aktif), dan `dashboard.blade.php` saling bertentangan; submenu Persediaan belum memuat `Barang Keluar` & `Opname Fisik`, dan submenu `Daftar Invoice` belum menyorot `billing.invoices.edit`.
+  4. Tombol aksi pada Persediaan (`in`, `out`, `adjustment`) serta Penagihan (`candidates/index`, `invoices/create`, `invoices/show` saat `!$sequenceReady` / 0 item) tetap aktif tanpa guard/panduan prasyarat; empty state di Master Data & Penagihan belum konsisten menyertakan CTA.
+  5. Jargon teknis/Inggris (`pure transaction ledger`, `contra-entry reversal`, `transaction_at ASC, id ASC`, `BigInt minor units`, `SaleItem`, `snapshot`, `Draft/Posted/Cancelled/Unbilled/Billed`) tersebar di view dan badge status; `appSidebar` & header di `layouts/app.blade.php` belum memakai `print:hidden` saat `preview.blade.php` memanggil `window.print()`, dan `resources/views/errors/` belum tersedia.
+- **Deliverable & Langkah Lanjut:** Menyusun laporan lengkap, standar desain konsisten, matriks temuan (`F-01` s/d `F-11`), dan rencana bertahap **`UIX.1`–`UIX.6`** di `docs/ui-ux-audit.md` tanpa mengubah kode aplikasi atau database. **Berhenti menunggu evaluasi pengguna sebelum memulai `UIX.1`.**
+
+---
+
+## Decision Update `TBD-07` — Manual Document Numbering with Annual Uniqueness (02 Desember 2026 — Dokumentasi & Impact Analysis)
+
+### Ringkasan Keputusan & Audit
+- **Keputusan Bisnis Final (`TBD-07` `DECIDED`):** Format baku `TLA/KSC/001`–`TLA/KSC/999` (prefix `TLA/KSC/`, 3 digit diisi manual oleh Bendahara, boleh melompat), periode **Januari–Desember** per tahun dokumen, Nota Tagihan dan Surat Pengantar berbagi satu kelompok penomoran tahunan (unik lintas jenis dokumen dalam tahun yang sama), immutable setelah terbit, serta reset mulai `001` di tahun berikutnya.
+- **Audit Dampak Implementasi (`Phase 5` & `P6.1`):**
+  - Teridentifikasi bahwa constraint `UNIQUE(invoice_number)` global pada `2026_11_30_000002_create_invoices_table.php` akan menolak pengulangan `TLA/KSC/001` di tahun berikutnya, dan tabel `document_number_sequences` P5.1 tidak dapat melacak nomor lompat maupun mencegah tabrakan lintas `invoices` dan `invoice_cover_letters`.
+  - Dirancang penyesuaian **additive non-destruktif** (`document_number_registries` + `invoices.document_year` + `UNIQUE(document_year, invoice_number)`) tanpa mengubah migrasi lama yang sudah `Ran` maupun data historis.
+  - Terkonfirmasi `P6.1` (`InvoicePdfDataBuilder` & `pdf.blade.php`) kompatibel penuh terhadap format baru `TLA/KSC/001`–`999`.
+- **Deliverable & Langkah Lanjut:** Menetapkan `TBD-07 = DECIDED` pada `BUSINESS_RULES.md`, `TECHNICAL_DECISIONS.md` (`TEC-27`), `OPEN_ISSUES.md` (`ISSUE-10`), `phase5-billing-*`, `phase6-document-generator-*`, `CURRENT_STATE.md`, `NEXT_TASK.md`, `ROADMAP.md`, `README.md`, serta menyusun laporan analisis dampak lengkap di `docs/tbd-07-impact-analysis.md`. **Berhenti tanpa mengubah kode atau database, menunggu evaluasi pengguna.**
+
+---
+
+## Implementasi `TBD-07` — Manual Document Numbering with Annual Uniqueness (02 Desember 2026)
+
+### Ringkasan Eksekusi
+- **Audit Database `koperasi_ops` (Read-Only):** Memverifikasi `16` migrasi Ran, `1` baris `invoices` (`id=11`, `draft`, `invoice_number=NULL`), `0` baris `document_number_sequences`, dan `invoices_invoice_number_unique` global; konfirmasi ketiadaan bukti nomor `126` di `docs/references/`.
+- **Migration Additive & Model:** Menambahkan `2026_12_02_000001_create_document_number_registries_table.php` (`UNIQUE(document_year, sequence_number)`, `UNIQUE(document_year, formatted_number)`, `UNIQUE(document_type, invoice_id)`) dan `2026_12_02_000002_update_invoices_for_annual_document_numbering.php` (kolom `invoices.document_year`, penggantian unique global menjadi `uq_invoices_year_number`, backfill non-destruktif invoice historis DB + referensi arsip 2026 `122–125, 127–129` tanpa `126` dan tanpa membuat Invoice/Surat palsu), `app/Models/DocumentNumberRegistry.php`, serta guard `document_year` & immutabilitas `Invoice`.
+- **Service, HTTP & UI Manual Numbering:** Menambahkan `DuplicateDocumentNumberException`, mengimplementasikan `DocumentNumberService::claimManualNumber()` (`TLA/KSC/001`–`999`, boleh melompat, reset tahunan Jan–Des berdasarkan `invoice_date`, operasional 2027 mulai `001`, tidak menaikkan `document_number_sequences`), mengintegrasikan ke `InvoiceIssuanceService` di bawah lock atomik `Invoice -> InvoiceItem -> Sale -> SaleItem -> Registry`, memperbarui `IssueInvoiceRequest`, `BaseBillingRequest`, `BaseBillingController`, `InvoiceIssuanceController`, `InvoiceController::show()`, serta modal terbit manual di `show.blade.php` + `billing-ui.js`. Memastikan `P6.1` (`InvoicePdfDataBuilder` & `pdf.blade.php`) tetap membaca nomor tersimpan tanpa mutasi registry.
+- **Verifikasi Menyeluruh:**
+  - `npm run build` PASS (`public/build/assets/app-CBUxUzKZ.js`, `app-DRK047Dd.css`).
+  - SQLite PHPUnit full regression: **`OK (384 tests, 3032 assertions)`**.
+  - MySQL terisolasi (`koperasi_ops_tbd07_uat`, `ONLY_FULL_GROUP_BY` aktif): 18 migrasi PASS, backfill 2026 PASS, reset tahunan `2026/2027/2028` (`001`) PASS, keunikan lintas `invoice` vs `cover_letter` PASS, **uji race 2 koneksi paralel (`005` tahun 2027)** (`1 ISSUED` vs `1 DUPLICATE_REJECTED`, rollback penuh) PASS; verifikasi DB operasional `koperasi_ops` tetap **100% utuh** (`16` migrations, `1` draft invoice, `0` numbered invoice).
+- **Status Akhir:** **`TBD-07` Selesai (`DECIDED & IMPLEMENTED`)**. Phase 5 tetap `COMPLETE & ACCEPTED` (+ enhancement `TBD-07`); `P6.1` tetap menunggu evaluasi pengguna. Berhenti sebelum `UIX.1` / `P6.2`.

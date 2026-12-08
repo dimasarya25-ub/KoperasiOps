@@ -1,7 +1,7 @@
 # BUSINESS RULES — Aturan Bisnis & Logika Operasional KoperasiOps
 
 > **Status Dokumen:** Core Business Knowledge Base  
-> **Terakhir Diperbarui:** 15 November 2026  
+> **Terakhir Diperbarui:** 02 Desember 2026 (`TBD-07` **DECIDED** — Manual Document Numbering with Annual Uniqueness)
 > **Klasifikasi:** Memisahkan secara ketat antara aturan yang didukung dokumen bukti asli, interpretasi logis agent, rekomendasi teknis, dan ketidakpastian yang masih berstatus **TBD** (menunggu konfirmasi stakeholder).
 
 ---
@@ -69,13 +69,28 @@ Aturan di bawah ini divalidasi langsung dari dokumen stakeholder asli di `docs/r
    - `posted_at` (`TIMESTAMP`) mencatat waktu audit trail saat transaksi diposting oleh bendahara.
 7. **Single Source of Truth Status Penagihan (BR-SALE-07):** Status penagihan disimpan pada level baris rincian (`sale_items.billing_status`). Berstatus `NULL` saat draft, `'unbilled'` saat posting. Status pada header (`sales.billing_status`) merupakan status agregat terhitung (`unbilled`, `partially_billed`, `billed`, `non_billable`). Transaksi `cancelled` tidak pernah menjadi kandidat penagihan Phase 5.
 8. **Integritas Penghapusan & Immutabilitas Transaksi (BR-SALE-08):** Foreign key `sale_items.sale_id` menggunakan `restrictOnDelete()`. Penghapusan data draft dikelola oleh service di dalam database transaction. Transaksi berstatus `posted` dan `cancelled` dilindungi permanen dari penghapusan (*audit trail immutability*).
-9. **Penomoran Concurrency-Safe Monotonik per Type & Period (BR-SALE-09):** Penomoran resmi internal `sale_number` dialokasikan secara pesimistik pada tabel `sale_number_sequences` di dalam transaksi InnoDB yang sama dengan posting. Bergaransi collision-safe dan monotonically increasing per tipe dan periode (tanpa klaim absolut zero-gap/zero-deadlock) dengan format internal resmi `BON-YYYYMM-XXXX`. Nomor bon fisik kertas pemohon dicatat terpisah pada `physical_bon_number` (TBD-09). Nomor Nota Tagihan bulanan (`Tla./ KSC / xxx`) dialokasikan pada tabel `invoices.invoice_number` pada Phase 5 (Billing, TBD-07).
+9. **Penomoran Concurrency-Safe Monotonik per Type & Period (BR-SALE-09):** Penomoran resmi internal `sale_number` dialokasikan secara pesimistik pada tabel `sale_number_sequences` di dalam transaksi InnoDB yang sama dengan posting. Bergaransi collision-safe dan monotonically increasing per tipe dan periode (tanpa klaim absolut zero-gap/zero-deadlock) dengan format internal resmi `BON-YYYYMM-XXXX`. Nomor bon fisik kertas pemohon dicatat terpisah pada `physical_bon_number` (TBD-09). Nomor Nota Tagihan (`TLA/KSC/001`–`TLA/KSC/999`) dikelola pada modul Billing/Dokumen sesuai keputusan `TBD-07` (`DECIDED` 02 Desember 2026).
 10. **Anti-Duplikasi Produk Baris Tunggal (BR-SALE-10):** Satu transaksi bon dilarang memuat produk yang sama pada lebih dari satu baris rincian, ditegakkan oleh database constraint `UNIQUE KEY uq_sale_items_sale_product (sale_id, product_id)`.
 11. **Validasi Kondisional Data Bon (BR-SALE-11):** Saat berstatus draft, field `branch_id`, `work_unit_id`, dan `pic_name` bersifat nullable. Pada saat posting, sistem wajib memvalidasi `branch_id` aktif, `work_unit_id` aktif, relasi `work_unit.branch_id == branch.id` valid, dan `pic_name` tidak boleh kosong.
 12. **Aritmatika Desimal Dinamis & Overflow Guard BCMath (BR-SALE-12):** Seluruh kalkulasi uang menggunakan pustaka `bcmath` skala 2. Setiap subtotal (`bcmul`) dan akumulasi total header (`bcadd`) divalidasi dinamis agar tidak melampaui batas maksimum kolom `DECIMAL(15,2)` yaitu `9.999.999.999.999,99` (9,99 Triliun). Dilarang keras menggunakan tipe data `float`.
 13. **Resolusi Relasional Multi-Unit Penagihan Bulanan (BR-SALE-13):** Pada penagihan akhir bulan (Phase 5), transaksi bon dari berbagai unit kerja dalam cabang yang sama dapat digabung dalam satu lembar Nota Tagihan (bukti empiris: Nota Tagihan No. 127 menggabungkan Frontliner, PMC 1, PMC 2). Identitas unit kerja pada baris penagihan wajib diperoleh secara navigasi relasional:
     $$\text{invoice\_items} \longrightarrow \text{sale\_items} \longrightarrow \text{sales} \longrightarrow \text{work\_units}$$
     Sistem dilarang keras mengandalkan kolom bebas `sale_items.notes` sebagai sumber data penentuan unit kerja penagihan.
+
+### 1.7 Aturan Anti-Double Billing Phase 5 (`TBD-P5-B` — `DECIDED` P5.2.3)
+1. **Alt 3B — Lock-on-Issue (`BR-BILL-LOCK-01`):**
+   - Selama invoice berstatus `draft`, `invoice_items.active_sale_item_id` bernilai `NULL` (draft **tidak** memiliki klaim aktif atas `SaleItem`).
+   - Klaim aktif dibuat secara atomik hanya saat issuance (`active_sale_item_id = sale_item_id`) setelah penguncian deterministik `Invoice -> InvoiceItem -> Sale -> ALL SaleItem` serta validasi Whole-Bon Billing.
+   - Unique constraint database `uq_invoice_items_active_sale_item` (`UNIQUE(active_sale_item_id)`) menjadi perlindungan tingkat database terhadap double billing.
+   - Setiap konflik issuance (two-draft overlap, item sudah diklaim, atau sumber tidak memenuhi syarat) menyebabkan **rollback penuh** seluruh transaksi.
+   - Klaim aktif pada `active_sale_item_id` **hanya** dapat dilepaskan melalui mekanisme pembatalan/void invoice yang nantinya disetujui (`TBD-11`).
+
+### 1.8 Aturan Penomoran Dokumen Penagihan & Surat Pengantar (`TBD-07` — `DECIDED & IMPLEMENTED` 02 Desember 2026)
+1. **Manual Document Numbering with Annual Uniqueness (`BR-DOC-NUM-01`):**
+   - **Format & Prefix Resmi:** `TLA/KSC/` diikuti tepat 3 digit nomor urut (`001`–`999`), contoh `TLA/KSC/001`, `TLA/KSC/002`, `TLA/KSC/005`, `TLA/KSC/008`.
+   - **Pengisian Manual oleh Bendahara:** Nomor diisi manual saat penerbitan dokumen (tidak dipaksa otomatis berurutan; nomor belum terpakai boleh melompat melewati nomor sebelumnya). Tahun penggunaan operasional **2027** dapat dimulai langsung dari `001`.
+   - **Shared Annual Group (`Januari–Desember`):** Nota Tagihan dan Surat Pengantar berbagi satu kelompok penomoran tahunan berdasarkan tahun dokumen (`YEAR(invoice_date)` / `letter_date`) di tabel `document_number_registries`. Satu nomor hanya boleh digunakan satu kali dalam satu tahun untuk seluruh jenis dokumen (`UNIQUE(document_year, sequence_number)`).
+   - **Immutabilitas & Reset Tahunan:** Nomor yang sudah diterbitkan tidak boleh diubah atau digunakan kembali (termasuk jika dokumen kelak dibatalkan), sedangkan tahun kalender berikutnya (`2027`, `2028`, dst.) boleh mengulang mulai dari `001` tanpa reset/hapus registry. Data historis (`122–125, 127–129` tahun 2026) tercatat aman di registry tanpa menyentuh nomor `126` yang belum terverifikasi.
 
 ---
 
@@ -119,7 +134,7 @@ Prinsip arsitektural yang diwajibkan untuk menjamin integritas data (sesuai PRD 
 | **TBD-04** | **Partial Billing (Pencicilan Tagihan)** | Apakah satu lembar bon pemakaian dapat ditagihkan sebagian (sebagian item bulan ini, sebagian bulan depan), atau selalu ditagihkan utuh per bon? | Desain relasi tabel `sale_items` dan `invoice_items` | **DECIDED (Whole-Bon Billing — P5.0.3): Satu Bon wajib ditagihkan secara utuh dalam satu invoice (tidak boleh dipecah)** |
 | **TBD-05** | **Partial Payment (Pembayaran Parsial)** | Apakah pihak BNI dapat membayar tagihan secara mencicil / bertahap, atau pelunasan selalu 100% per invoice? | Desain tabel pembayaran (`payments`) | **TBD** |
 | **TBD-06** | **Barang Pemberian & Pemakaian Sendiri** | Bagaimana perlakuan biaya untuk uraian "Pemberian" dan "Pemakaian Sendiri" yang mengurangi stok namun non-billable? Apakah dicatat beban koperasi? | Laporan rekapitulasi beban non-tagihan | **TBD** |
-| **TBD-07** | **Format Dokumen Penagihan & Surat (Phase 5)** | Bagaimana format baku nomor Nota Tagihan resmi BNI (`invoices.invoice_number`, misal: `Tla./ KSC / [nomor]`) dan nomor Surat Pengantar Tagihan (`.../KOP-BNI/X/2026`)? (Catatan: Format nomor Bon internal Phase 4 telah dikunci sebagai `BON-YYYYMM-XXXX`). | Template penomoran dan generator dokumen penagihan Phase 5 | **TBD** |
+| **TBD-07** | **Format Dokumen Penagihan & Surat (Phase 5–6)** | Bagaimana format baku nomor Nota Tagihan, Surat Pengantar, metode pengisian, dan periode resetnya? | Template penomoran dan registry bersama Nota Tagihan & Surat Pengantar | **DECIDED (02 Des 2026): Prefix `TLA/KSC/`, 3 digit manual (`001`–`999`), boleh melompat, periode `Januari–Desember`, shared tahunan lintas Nota & Surat Pengantar, tidak boleh diubah/dipakai kembali, reset `001` di tahun berikutnya (`BR-DOC-NUM-01`)** |
 | **TBD-08** | **Fee KOP pada Jasa Fotocopy** | Apakah layanan fotocopy menggunakan struktur fee yang sama (Harga BNI - Harga Koperasi), atau memakai komisi flat / persentase bagi hasil mesin? | Kalkulasi subtotal tagihan fotocopy | **TBD** |
 | **TBD-09** | **Nomor Lembar Bon Kertas Fisik Eksternal** | Apakah lembar bon pemakaian unit BNI memiliki nomor seri tercetak dari buku fisik manual pemohon, atau hanya berupa formulir tanpa nomor seri? (Catatan: `sales.sale_number` digenerate otomatis oleh sistem; `physical_bon_number` hanya mencatat nomor seri kertas fisik pemohon bila ada). | Pengisian manual kolom opsional `sales.physical_bon_number` | **TBD** |
 | **TBD-10** | **Harga Standar Acuan Master Produk** | Apakah form input bon memerlukan harga default/acuan dari master produk di masa depan, atau selalu diinput manual per transaksi? | Validasi input form bon dan model `Product` | **TBD** |
@@ -132,4 +147,5 @@ Prinsip arsitektural yang diwajibkan untuk menjamin integritas data (sesuai PRD 
 | **TBD-17** | **Nomor Rekening Koperasi BNI** | Apakah No. Rekening BNI `045342771` a.n. Koperasi Pegawai Swadharma BNI bersifat statis atau dapat berubah? | Rekomendasi: Simpan di pengaturan/config, jangan hardcode | **TBD** |
 | **TBD-18** | **Pejabat Penandatangan Dokumen** | Mengapa surat pengantar ditandatangani `HADI SOERJANTO / MGR`, sedangkan nota tagihan ATK oleh `Bendahara`? Siapa penandatangan resmi? | Rekomendasi: Simpan profil penandatangan di config/database | **TBD** |
 | **TBD-19** | **Standarisasi Format Nota Tagihan** | Mengapa nota ATK dan nota Minuman berbeda urutan kolom dan label (`FEE KOP` vs `KEUNTGN`)? Apakah boleh distandarisasi? | Rekomendasi: Standarisasi format penagihan pada Phase 5–6 | **TBD** |
+| **TBD-P5-B** | **Strategi Klaim Anti-Double Billing (Alt 3B vs Alt 3A)** | Apakah klaim `active_sale_item_id` dilakukan sejak draft (Alt 3A) atau saat issuance (Alt 3B)? | Mekanisme concurrency & locking Phase 5 (`invoice_items.active_sale_item_id`) | **DECIDED (Alt 3B Lock-on-Issue — P5.2.3): Draft tanpa klaim aktif; klaim atomik saat issuance (`active_sale_item_id = sale_item_id`); unique constraint mencegah double billing; konflik rollback penuh; pelepasan hanya via cancellation yang disetujui (`TBD-11`)** |
 

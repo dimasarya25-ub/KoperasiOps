@@ -1,7 +1,7 @@
 # TECHNICAL DECISIONS — Matriks Keputusan & Usulan Teknis KoperasiOps
 
-> **Status Dokumen:** Master Technical Registry (Diperbarui Pasca Tahap 1)  
-> **Terakhir Diperbarui:** 15 November 2026  
+> **Status Dokumen:** Master Technical Registry (Diperbarui Pasca Keputusan `TBD-07`)
+> **Terakhir Diperbarui:** 02 Desember 2026
 > **Prinsip Kejujuran Teknis:** Membedakan keputusan resmi (**DECIDED**) yang telah diimplementasikan dari rekomendasi arsitektur (**PROPOSED**) yang menunggu persetujuan fase berikutnya.
 
 ---
@@ -36,6 +36,7 @@
 | **TEC-24** | Resolusi Relasional Multi-Unit Billing | **DECIDED** | Agregasi penagihan bulanan Phase 5 menyelesaikan identitas unit kerja secara navigasi relasional (`invoice_items -> sale_items -> sales -> work_units`); dilarang mengandalkan kolom bebas `sale_items.notes` | Ditetapkan untuk Phase 4 & 5 | Tidak (Keputusan Final) |
 | **TEC-25** | Konfigurasi Parameter Dokumen Cetak | **DECIDED** | Informasi rekening BNI (`045342771`), pejabat penandatangan (`HADI SOERJANTO / MGR`), dan format nota dikelola melalui konfigurasi aplikasi / database setting daripada hardcode permanen | Ditetapkan untuk Phase 4–6 | Tidak (Keputusan Final) |
 | **TEC-26** | Standar Timezone Operasional (Option B) | **DECIDED** | Application & PHP runtime timezone = `Asia/Jakarta` (`APP_TIMEZONE`), MySQL session timezone = `+07:00` (`DB_TIMEZONE`), operational `DATETIME` = wall-clock `Asia/Jakarta`, input `datetime-local` = WIB; konversi eksplisit wajib bila kelak ada integrasi eksternal berbasis UTC | Aktif di `config/app.php`, `config/database.php`, `.env`, `.env.example` (M4.2.10) | Tidak (Keputusan Final) |
+| **TEC-27** | Penomoran Dokumen Penagihan Manual & Registry Tahunan (`TBD-07`) | **DECIDED & IMPLEMENTED (02 Des 2026)** | Format baku `TLA/KSC/001`–`TLA/KSC/999` (prefix `TLA/KSC/`, 3 digit manual oleh Bendahara, boleh melompat, operasional 2027 mulai dari `001`), periode Jan–Des per tahun dokumen (`invoice_date`), shared annual registry lintas Nota Tagihan & Surat Pengantar dengan `UNIQUE(document_year, sequence_number)`, reset `001` pada tahun berikutnya, immutable; migrasi additive `2026_12_02_000001` & `000002` mempertahankan migrasi lama & backfill historis 2026 tanpa `126` | Aktif di `DocumentNumberRegistry`, `DocumentNumberService::claimManualNumber()`, `InvoiceIssuanceService`, `IssueInvoiceRequest`, `show.blade.php`, `billing-ui.js`; terverifikasi PHPUnit (`384 tests`) & MySQL terisolasi | Tidak (Keputusan Final & Selesai) |
 
 ---
 

@@ -47,13 +47,21 @@
   - Pembatalan Bon berstatus `posted` yang otomatis melakukan *reversal* mutasi stok terkait.
   - Penyimpanan *snapshot* harga (`selling_price`, `cooperative_price`, `fee_amount`) dan nama satuan pada setiap baris item.
 
-### 2. Sedang dalam Tahap Desain
+### 2. Selesai Tahap MVP & Menunggu Keputusan Lanjutan (`TBD`)
 
-- **Penagihan / Billing (Phase 5):** Dokumen *Discovery* dan *Technical Design* telah disusun (termasuk keputusan aturan *Whole-Bon Billing*). Implementasi kode dan migrasi belum dimulai.
+- **Penagihan / Billing (Phase 5 — `COMPLETE & ACCEPTED`):**
+  - **Sudah Selesai (P5.1–P5.5 — Schema, Domain Services, HTTP Layer, UI MVP & Acceptance):**
+    - Skema tabel additive (`document_number_sequences`, `invoices`, `invoice_items`) dan model Eloquent (`DocumentNumberSequence`, `Invoice`, `InvoiceItem`).
+    - Keputusan arsitektural final MVP: **Whole-Bon Billing** (satu Bon wajib ditagihkan utuh ke satu invoice) dan **Alt 3B — Lock-on-Issue** (draft tidak memiliki klaim aktif; klaim `active_sale_item_id = sale_item_id` dibuat atomik saat issuance dengan perlindungan unique constraint DB; konflik issuance menyebabkan rollback penuh).
+    - Layanan domain inti (`InvoiceCandidateQueryService`, `InvoiceFinancialCalculator`, `InvoiceDraftService`, `DocumentNumberService`, `SaleBillingStatusProjector`, `InvoiceIssuanceService`), HTTP boundary (7 FormRequests, 4 Controllers, 12 rute `billing.*` terproteksi `auth` tanpa kontrol user terhadap `sequence_key`/`sequence_period`), dan UI MVP minimalis (Kandidat Tagihan, Daftar Invoice, Buat/Edit Draft, Detail Invoice & HTML Preview internal, pelestarian nilai `NULL` sebagai `—`).
+    - **Penomoran Dokumen Resmi (`TBD-07` `DECIDED & IMPLEMENTED` — 02 Desember 2026):** Penomoran manual 3 digit **`TLA/KSC/001`–`TLA/KSC/999`** (boleh melompat, operasional 2027 mulai `001`, shared annual registry `document_number_registries` periode Januari–Desember lintas Nota Tagihan & Surat Pengantar, serta unique gabungan tahunan `invoices.document_year + invoice_number`).
+  - **Belum Dibuat / Terbuka (`TBD`):** Pembatalan/void invoice (`TBD-11`), aturan Fee KOP layanan jasa (`TBD-08`), konfirmasi formal multi-invoice (`TBD-P5-A`), serta fitur lanjutan Phase 6–7 (surat pengantar, pembayaran).
 
-### 3. Direncanakan (Belum Tersedia)
+### 3. Tahap Berikutnya & Direncanakan
 
-- **Generator Dokumen PDF (Phase 6)** — belum diimplementasikan.
+- **Generator Dokumen PDF & Surat Pengantar (Phase 6 — P6.1 Selesai; Fitur Lanjutan Ditunda sebagai Future Scope)**
+  - **Selesai (`P6.1`):** Cetak dan unduh PDF **Nota Tagihan** standar internal (`A4 Landscape`, berbasis snapshot `Invoice` & `InvoiceItem` khusus status `issued` menggunakan `barryvdh/laravel-dompdf`, memuat Harga BNI, Harga Koperasi, Fee KOP, unit kerja per item, serta Terbilang Rupiah).
+  - **Ditunda (`Future Scope` / Menunggu Keputusan `TBD`):** Surat Pengantar PDF, variasi nota eksternal BNI, Kartu Persediaan PDF, arsip PDF permanen, dan konfigurasi rekening/pejabat (`TBD-17`/`TBD-18`).
 - **Pencatatan Pembayaran & Pelunasan (Phase 7)** — belum diimplementasikan.
 - **Autosave Draft Lanjutan & Audit Trail Lengkap (Phase 8)** — belum diimplementasikan *(draft dasar transaksi Bon sudah tersedia di Phase 4)*.
 - **Testing & QA End-to-End Lanjutan (Phase 9)** — belum diimplementasikan.
@@ -80,7 +88,7 @@ Master Data ──► Persediaan (Inventory) ──► Transaksi Bon (Sales) ─
 1. **Master Data:** Bendahara menyiapkan data kategori, satuan, cabang, unit kerja, supplier, dan katalog produk/jasa.
 2. **Persediaan:** Bendahara mencatat saldo awal dan mutasi stok barang masuk/keluar/penyesuaian pada ledger persediaan.
 3. **Transaksi Bon:** Bendahara membuat draft Bon untuk unit kerja, memeriksa rincian barang/jasa, lalu mem-posting Bon sehingga stok barang fisik terpotong otomatis.
-4. **Penagihan *(Dalam Tahap Desain — Phase 5)*:** Bon yang berstatus `posted` dan belum ditagihkan akan direkap secara utuh (*Whole-Bon Billing*) menjadi nota tagihan resmi per cabang.
+4. **Penagihan *(MVP P5.1–P5.5 Selesai; Cancellation `TBD-11`, PDF & Pembayaran Belum Dibuat)*:** Bon yang berstatus `posted` dan belum ditagihkan direkap secara utuh (*Whole-Bon Billing*), disusun pada draft, ditinjau lewat HTML Preview internal, lalu diklaim atomik saat issuance (*Alt 3B Lock-on-Issue*) menjadi tagihan per cabang.
 
 ---
 
@@ -92,8 +100,9 @@ Master Data ──► Persediaan (Inventory) ──► Transaksi Bon (Sales) ─
 | Phase 2 | Master Data | Selesai |
 | Phase 3 | Inventory | Selesai |
 | Phase 4 | Sales & Bon | Selesai |
-| Phase 5 | Billing | Desain selesai, implementasi belum dimulai |
-| Phase 6–9 | Document Generator, Payment, Draft & History, Testing & QA | Direncanakan |
+| Phase 5 | Billing | Selesai & Accepted (`P5.1–P5.5` + enhancement `TBD-07` Selesai); `TBD-08`/`11`/`P5-A` menunggu konfirmasi |
+| Phase 6 | Document Generator PDF | P6.1 Selesai (PDF Nota Tagihan standar internal `issued` — menunggu evaluasi); audit UI/UX (`docs/ui-ux-audit.md`) selesai; fitur lanjutan (`P6.2+`) ditunda |
+| Phase 7–9 | Payment, Draft & History, Testing & QA | Direncanakan |
 
 ---
 
@@ -189,17 +198,17 @@ Master Data ──► Persediaan (Inventory) ──► Transaksi Bon (Sales) ─
 ├── app/
 │   ├── Exceptions/          # Custom domain exceptions untuk modul Sales/Bon
 │   ├── Http/
-│   │   ├── Controllers/     # Controller Auth, Master, Inventory, dan Sales
+│   │   ├── Controllers/     # Controller Auth, Master, Inventory, Sales, dan Billing
 │   │   └── Requests/        # FormRequest validasi input per modul
-│   ├── Models/              # Model Eloquent (User, Product, StockMutation, Sale, SaleItem, dll.)
-│   └── Services/            # Domain services (StockService, SaleDraftService, SalePostingService, dll.)
+│   ├── Models/              # Model Eloquent (User, Product, StockMutation, Sale, SaleItem, Invoice, InvoiceItem, dll.)
+│   └── Services/            # Domain services Phase 3–5 (StockService, Sale*Service, Invoice*Service, DocumentNumberService, dll.)
 ├── database/
-│   ├── migrations/          # Skema tabel Users, Master Data, Inventory, dan Sales
+│   ├── migrations/          # Skema tabel Users, Master Data, Inventory, Sales, dan fondasi tabel Billing (P5.1)
 │   └── seeders/             # DatabaseSeeder & BendaharaSeeder
 ├── docs/                    # Dokumen discovery, technical design, dan agent-context
 ├── resources/
-│   ├── js/                  # Entrypoint app.js & skrip modular form Sales/Bon
-│   └── views/               # Template Blade (auth, dashboard, master, inventory, sales, layouts)
+│   ├── js/                  # Entrypoint app.js, skrip modular form Sales/Bon, dan modul UI Billing
+│   └── views/               # Template Blade (auth, dashboard, master, inventory, sales, billing, layouts)
 ├── routes/
 │   └── web.php              # Definisi rute web aplikasi yang terproteksi auth
 └── tests/
@@ -216,7 +225,7 @@ Master Data ──► Persediaan (Inventory) ──► Transaksi Bon (Sales) ─
 - **Posting Bon Mengikat Ledger Stok:** Saat Bon diposting, item barang fisik (`goods`) otomatis mengurangi stok pada `stock_mutations` (dan ditolak jika saldo tidak mencukupi), sedangkan item jasa (`service`) tidak membuat mutasi stok.
 - **Snapshot Harga & Satuan:** Harga penagihan, harga koperasi, selisih fee, dan nama satuan dibekukan pada baris transaksi (`sale_items`) sehingga perubahan data master di kemudian hari tidak mengubah nilai transaksi historis.
 - **Keterlacakan Data Historis:** Mutasi stok bersifat *immutable* (pembatalan dilakukan melalui *contra-entry reversal*), master data dilindungi *soft delete* serta *deletion guard*, dan Bon yang telah `posted` atau `cancelled` tidak dapat dihapus.
-- **Aturan Whole-Bon Billing:** Pada desain Phase 5 yang telah difinalisasi, satu Bon wajib ditagihkan secara utuh ke dalam satu invoice dan tidak boleh dipecah ke beberapa invoice.
+- **Aturan Whole-Bon & Lock-on-Issue Billing:** Satu Bon wajib ditagihkan secara utuh ke dalam satu invoice tanpa dipecah. Draft tidak memiliki klaim aktif (`active_sale_item_id = NULL`), klaim dibuat atomik saat issuance (`active_sale_item_id = sale_item_id`), konflik menyebabkan rollback penuh, dan klaim hanya dilepaskan melalui mekanisme pembatalan yang disetujui.
 
 ---
 
@@ -231,8 +240,8 @@ Master Data ──► Persediaan (Inventory) ──► Transaksi Bon (Sales) ─
 
 Pengembangan berikutnya difokuskan secara bertahap sesuai prioritas operasional:
 
-1. **Phase 5 — Billing / Invoicing:** Implementasi penyusunan tagihan berdasarkan Bon utuh (`Whole-Bon Billing`) setelah seluruh keputusan desain terbuka disetujui.
-2. **Phase 6 — Document Generator:** Pembuatan dokumen cetak resmi berformat PDF.
+1. **Phase 5 — Billing Lanjutan (Opsional `TBD`):** Penyelesaian `TBD-08`, `TBD-11` (void/cancellation), dan `TBD-P5-A` apabila disepakati stakeholder *(keputusan `TBD-07` sudah selesai diimplementasikan)*.
+2. **Phase 6 — Document Generator (`P6.1` Selesai):** PDF Nota Tagihan standar internal sudah tersedia untuk invoice `issued`; implementasi Surat Pengantar PDF (`P6.2+`), variasi eksternal, serta evaluasi Kartu Persediaan PDF menunggu evaluasi dan keputusan `TBD`.
 3. **Phase 7 — Payment:** Pencatatan pembayaran dan status pelunasan tagihan.
 4. **Phase 8–9 — Draft & History serta Testing & QA:** Penyempurnaan histori audit dan pengujian end-to-end menyeluruh.
 

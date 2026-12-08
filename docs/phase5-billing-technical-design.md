@@ -200,7 +200,7 @@ erDiagram
 | `invoice_id` | `bigint unsigned` | No | FK `invoices.id`, `restrictOnDelete`, Unique (1), Index (1) | Header invoice induk |
 | `sale_id` | `bigint unsigned` | No | FK `sales.id`, `restrictOnDelete`, Index (2) | Induk Bon sumber (seluruh `sale_items` dari `sale_id` ini wajib masuk utuh dalam satu invoice) |
 | `sale_item_id` | `bigint unsigned` | No | FK `sale_items.id`, `restrictOnDelete`, Unique (2) | Baris item Bon sumber (permanen untuk audit trail; wajib identik induk `sale_id`-nya) |
-| `active_sale_item_id` | `bigint unsigned` | **Yes** | **Unique Index** `uq_invoice_items_active_sale_item` | Penjaga anti-double-billing DB-level (`Alt 3B Lock-on-Issue` usulan `TBD-P5-B`): bernilai **`NULL` saat `draft`**, diisi `= sale_item_id` pada seluruh item Bon **saat `issued`**, dan dikembalikan ke `NULL` saat `cancelled`. |
+| `active_sale_item_id` | `bigint unsigned` | **Yes** | **Unique Index** `uq_invoice_items_active_sale_item` | Penjaga anti-double-billing DB-level (`Alt 3B Lock-on-Issue` — **`TBD-P5-B` DECIDED P5.2.3**): draft tidak memiliki klaim aktif (`NULL`), klaim dibuat atomik saat `issued` (`= sale_item_id` pada seluruh item Bon), konflik menyebabkan rollback penuh, dan klaim hanya dilepaskan melalui mekanisme cancellation yang nantinya disetujui (`TBD-11`). |
 | `work_unit_id` | `bigint unsigned` | No | FK `work_units.id`, `restrictOnDelete`, Index | Referensi unit kerja sumber dari `sales.work_unit_id` untuk agregasi/grouping cepat |
 | `sale_number_snapshot` | `varchar(50)` | No | - | Snapshot `sales.sale_number` |
 | `transaction_date_snapshot` | `date` | No | - | Snapshot `sales.transaction_date` |
@@ -259,9 +259,9 @@ Untuk menjaga struktur tetap ramping dengan **3 tabel inti (`invoice_number_sequ
 
 ---
 
-## 6. Strategi Teknis Mencegah Duplicate & Partial Selection (**Whole-Bon** + Usulan **Alt 3B**)
+## 6. Strategi Teknis Mencegah Duplicate & Partial Selection (**Whole-Bon** + **Alt 3B `DECIDED`**)
 
-Sesuai penyederhanaan MVP **P5.0.2** (`Alt 3B` masih usulan `TBD-P5-B`) dan aturan final **P5.0.3 (Whole-Bon Billing `DECIDED`)**, perlindungan dilakukan melalui tiga lapis pengaman:
+Sesuai penyederhanaan MVP **P5.0.2**, keputusan final **P5.0.3 (Whole-Bon Billing `DECIDED`)**, dan keputusan final **P5.2.3 (`TBD-P5-B` DECIDED: Alt 3B Lock-on-Issue)**, perlindungan dilakukan melalui tiga lapis pengaman:
 
 1. **Lapisan 1 — Query Kandidat & Manajemen Draft Level Bon (`InvoiceCandidateQueryService` & `InvoiceDraftService`):**
    - Memfilter Bon utuh (`sales.transaction_type = 'bon' AND sales.status = 'posted' AND sales.billing_status = 'unbilled'` serta `NOT EXISTS` baris `sale_items` non-`'unbilled'`).
@@ -379,7 +379,7 @@ Phase 5 — Semua Operasi Mutasi (Draft / Issue / Cancel):
 
 ---
 
-## 10. Billing Status Transition Matrix (`Whole-Bon Billing` + Usulan `Alt 3B Lock-on-Issue`)
+## 10. Billing Status Transition Matrix (`Whole-Bon Billing` + `Alt 3B Lock-on-Issue` — `DECIDED`)
 
 | # | Aksi Sistem | `Invoice.status` (Sebelum $\rightarrow$ Sesudah) | `Invoice.payment_status` | `invoice_items.active_sale_item_id` | `SaleItem.billing_status` (Sebelum $\rightarrow$ Sesudah) | `Sale.billing_status` (Agregat) | Diizinkan? |
 |---|---|---|---|---|---|---|---|
@@ -397,9 +397,12 @@ Phase 5 — Semua Operasi Mutasi (Draft / Issue / Cancel):
 
 ---
 
-## 11. Invoice Number Sequence Design
+## 11. Document Number Registry Design (`TBD-07` — **`DECIDED` 02 Desember 2026**)
 
-Mengadopsi mekanisme `SaleNumberService` yang telah teruji konkurensi nyata pada MySQL InnoDB:
+> [!IMPORTANT]
+> **Pembaruan Desain (`02 Desember 2026`):** Desain & implementasi awal `P5.1` menggunakan counter otomatis `document_number_sequences` di bawah ini dan constraint global `invoices.invoice_number UNIQUE`. Berdasarkan keputusan final **`TBD-07`**, mekanisme counter tunggal tersebut **digantikan secara arsitektural** oleh **Shared Annual Manual Number Registry (`document_number_registries`)** + `invoices.document_year` melalui migration additive (lihat [docs/tbd-07-impact-analysis.md](file:///C:/Projects/Projek-akhir/docs/tbd-07-impact-analysis.md)).
+
+*(Referensi historis rancangan sequence awal P5.1):* Mengadopsi mekanisme `SaleNumberService` yang telah teruji konkurensi nyata pada MySQL InnoDB:
 
 ```php
 // Wajib dipanggil di dalam DB::transaction(..., 3) aktif pada InvoiceIssuanceService::issueInvoice()
@@ -432,10 +435,10 @@ DB::table('invoice_number_sequences')
     ->update(['current_sequence' => $nextNumber, 'updated_at' => now()]);
 ```
 
-**Ketentuan Wajib `TBD-07` Sebelum Coding `InvoiceNumberService`:**
-- **Sequence Terpisah:** `invoice_number_sequences` berdiri terpisah dari `sale_number_sequences` (`BON-YYYYMM-XXXX` dilarang dipakai ulang).
-- **Waktu Alokasi:** Nomor invoice bernilai `NULL` saat `draft` dan hanya dialokasikan secara atomik saat `issueInvoice()` berhasil memvalidasi seluruh item.
-- **Format dan Counter Awal Tetap `TBD-07`:** Format nomor (misal `Tla./ KSC / {seq}` vs format sistem terstruktur `INV-YYYYMM-XXXX`), periode reset (`YYYYMM` bulanan, `YYYY` tahunan, atau `ALL` kontinu), dan counter awal (*starting seed offset* apabila menyambung buku manual terakhir) belum ditetapkan dan **tidak boleh di-hardcode/ditetapkan tanpa bukti atau persetujuan pengguna**.
+**Keputusan Final `TBD-07` (`DECIDED` — 02 Desember 2026):**
+- **Format & Prefix Resmi:** `TLA/KSC/` + 3 digit manual (`001`–`999`), mis. `TLA/KSC/001`, `TLA/KSC/005`, `TLA/KSC/008`. Nomor diisi manual oleh Bendahara saat penerbitan dan boleh melompat (tidak wajib berurutan).
+- **Shared Annual Uniqueness (`Januari–Desember`):** Nota Tagihan dan Surat Pengantar berbagi satu registry tahunan berdasarkan tahun dokumen (`invoice_date` / `letter_date`). Satu nomor hanya boleh dipakai sekali per tahun untuk seluruh jenis dokumen, tidak boleh diubah/dipakai kembali, dan tahun berikutnya boleh mengulang mulai `001`.
+- **Konsekuensi Migration Additive:** Ganti constraint global `invoices_invoice_number_unique` menjadi `UNIQUE(document_year, invoice_number)` serta tambahkan `document_number_registries` (`UNIQUE(document_year, sequence_number)`) tanpa mengubah migrasi `P5.1` yang sudah `Ran` maupun data historis.
 
 ---
 
@@ -455,7 +458,7 @@ Mempertahankan standar arsitektur Domain Services Phase 3 & 4 (`TEC-11`):
 5. **`InvoiceDraftService` (Whole-Bon Tanpa Draft Reservation):**
    - `createDraft`, `updateDraft`, `addSales`, `removeSale`, `removeStaleSales` (pembersihan cepat per Bon `billed`/`cancelled`), dan `deleteDraft`. Selalu menyalin/menghapus 100% seluruh `sale_items` milik setiap `sale_id`; menolak input item satuan parsial; tidak mengisi `active_sale_item_id` (tetap `NULL`), tidak mengunci `Sale`/`SaleItem` antar-draft; memvalidasi kecocokan `branch_id` dan mencegah duplikasi di draft yang sama (`uq_invoice_items_invoice_sale_item`).
 6. **`InvoiceIssuanceService` (Owner Batas Transaksi Terluar):**
-   - `issueInvoice()` membuka `DB::transaction(..., 3)`, mengunci `Invoice -> InvoiceItem (ASC) -> Sale (ASC) -> ALL SaleItem milik $saleIds (ASC)`, memvalidasi ulang status `bon`/`posted`/`unbilled`, memverifikasi kelengkapan 100% item setiap Bon (`IncompleteBonSelectionException` bila tidak lengkap), mengklaim **`active_sale_item_id = sale_item_id`** (usulan Alt 3B Lock-on-Issue) pada seluruh item Bon terkait, mengalokasikan nomor invoice, menandai seluruh `sale_items = 'billed'`, memproyeksikan `sales.billing_status = 'billed'`, dan menyetel `payment_status = 'unpaid'`.
+   - `issueInvoice()` membuka `DB::transaction(..., 3)`, mengunci `Invoice -> InvoiceItem (ASC) -> Sale (ASC) -> ALL SaleItem milik $saleIds (ASC)`, memvalidasi ulang status `bon`/`posted`/`unbilled`, memverifikasi kelengkapan 100% item setiap Bon (`IncompleteBonSelectionException` bila tidak lengkap), mengklaim **`active_sale_item_id = sale_item_id`** (**Alt 3B Lock-on-Issue — `TBD-P5-B` DECIDED**) secara atomik pada seluruh item Bon terkait (konflik issuance menyebabkan rollback penuh), mengalokasikan nomor invoice (`TBD-07`), menandai seluruh `sale_items = 'billed'`, memproyeksikan `sales.billing_status = 'billed'`, dan menyetel `payment_status = 'unpaid'`. Klaim hanya dilepaskan melalui mekanisme pembatalan yang disetujui (`TBD-11`).
 7. **`InvoiceCancellationService` (Minimal Void Whole-Bon):**
    - `cancelInvoice()` sebagai pemilik batas `DB::transaction(..., 3)` terluar saat pembatalan/void invoice `issued` yang masih `unpaid`: mengunci `Invoice -> InvoiceItem -> Sale -> ALL SaleItem`, memverifikasi keutuhan Whole-Bon tiap `$sale`, melepaskan `active_sale_item_id = NULL`, mengembalikan seluruh `sale_items` Bon terkait ke `'unbilled'` secara bersamaan, dan memproyeksikan `sales.billing_status = 'unbilled'`.
 
@@ -526,7 +529,7 @@ Di dalam grup `Route::middleware('auth')` dengan prefix `billing.` / `/billing`:
 
 ---
 
-## 16. Risiko dan Trade-Off (`Whole-Bon` + Usulan `Alt 3B — Lock-on-Issue`)
+## 16. Risiko dan Trade-Off (`Whole-Bon` + `Alt 3B — Lock-on-Issue` `DECIDED`)
 
 | No | Risiko / Trade-Off | Analisis Teknis | Mitigasi |
 |---|---|---|---|
@@ -541,27 +544,28 @@ Di dalam grup `Route::middleware('auth')` dengan prefix `billing.` / `/billing`:
 ## 17. Daftar Persetujuan & Rekomendasi Sebelum Coding (`P5.1` Gate)
 
 > [!IMPORTANT]
-> Status klasifikasi berikut berlaku per **P5.0.3**: **`TBD-04 & TBD-16` telah berstatus `[DECIDED]` (Whole-Bon Billing)** sesuai keputusan bisnis final pengguna, sedangkan seluruh poin arsitektural bertanda **`[RECOMMENDATION]`** dan **`[TBD]`** (`TBD-07`, `TBD-08`, `TBD-11`, `TBD-P5-A`, `TBD-P5-B`) masih menunggu review & persetujuan pengguna. Implementasi **P5.1 (Migrations & Models)** dilarang dimulai sebelum `TBD` tersisa disetujui.
+> Status klasifikasi berikut diperbarui pasca keputusan final **`TBD-07` (`02 Desember 2026`)**: **`TBD-04 & TBD-16` (Whole-Bon Billing — P5.0.3)**, **`TBD-P5-B` (Alt 3B — Lock-on-Issue — P5.2.3)**, dan **`TBD-07` (Manual Document Numbering with Annual Uniqueness — 02 Des 2026)** berstatus **`[DECIDED]`**, sedangkan **`TBD-08`**, **`TBD-11`**, dan **`TBD-P5-A`** masih berstatus **`[TBD]` / `[RECOMMENDATION]`**.
 
-### 17.1 Klasifikasi Ringkas Sebelum P5.1
+### 17.1 Klasifikasi Ringkas
 - **`[VERIFIED]`:** Skema Phase 4 menggunakan `sales`, `sale_items` (`cooperative_price` nullable; `billing_status` tanpa `is_billable`), `branches`, dan `work_units`; `SaleFinancialCalculator` mewajibkan `cooperative_price` non-null pada item Bon Phase 4 saat ini; MySQL `ONLY_FULL_GROUP_BY` aktif.
 - **`[DECIDED]`:**
   1. Kontrak kandidat (`bon`, `posted`, `unbilled`), resolusi relasional unit (`BR-SALE-13`), BCMath skala 2 (`TEC-18`), stack Blade+Vanilla JS (`TEC-04`), `APP_TIMEZONE=Asia/Jakarta` (`TEC-26`), dan `payment_status` (`NULL` saat draft/cancelled, `'unpaid'` saat issued, tanpa fitur pembayaran di Phase 5).
   2. **Whole-Bon Billing (`TBD-04` & `TBD-16` — P5.0.3):** Satu Bon wajib ditagihkan secara utuh ke satu invoice dan tidak boleh dipecah; seluruh item dalam Bon masuk bersama dan dilepaskan bersamaan bila void; penggabungan multi-Bon dan multi-unit dalam 1 cabang diperbolehkan; enum `'partially_billed'` Phase 4 tetap dipertahankan tanpa diproduksi oleh alur normal MVP.
+  3. **Alt 3B — Lock-on-Issue (`TBD-P5-B` — P5.2.3):** Draft tidak memiliki klaim aktif (`active_sale_item_id = NULL`); klaim dibuat atomik saat issuance (`active_sale_item_id = sale_item_id`); unique constraint `active_sale_item_id` menjadi perlindungan anti-double billing; konflik issuance menyebabkan rollback penuh; klaim hanya dilepaskan melalui mekanisme cancellation yang nantinya disetujui (`TBD-11`).
+  4. **Manual Document Numbering with Annual Uniqueness (`TBD-07` — 02 Des 2026):** Format resmi `TLA/KSC/001`–`TLA/KSC/999`, diisi manual oleh Bendahara, boleh melompat, shared tahunan (`Januari–Desember`) lintas Nota Tagihan & Surat Pengantar, tidak boleh diubah/dipakai kembali, dan reset `001` di tahun berikutnya (memerlukan migration additive registry bersama & unique tahunan atas schema `P5.1`; detail di `docs/tbd-07-impact-analysis.md`).
 - **`[ASSUMPTION]`:** Bendahara menyusun tagihan per satu cabang penerima untuk rentang tanggal tertentu.
-- **`[RECOMMENDATION]` (Prioritas MVP P5.0.2–P5.0.3):**
-  1. **Alt 3B — Lock-on-Issue (`TBD-P5-B`):** via `active_sale_item_id` nullable `UNIQUE` (`NULL` pada draft & cancelled, `= sale_item_id` untuk seluruh item Bon saat issued) ditambah penguncian `Sale -> ALL SaleItem` & validasi kelengkapan 100% Bon pada 3-tabel tanpa draft reservation kompleks.
-  2. **Invoice Grouping:** 1 Invoice = 1 Cabang (`branch_id` wajib tunggal), multi-Bon & multi-unit kerja diperbolehkan.
-  3. **Multiple Invoices (`TBD-P5-A`):** 1 Cabang boleh memiliki >1 invoice pada bulan yang sama (tanpa `UNIQUE (branch_id, period)`).
-  4. **Invoice Void Minimal (`TBD-11`):** `issued` hanya dapat dibatalkan jika `payment_status === 'unpaid'`, alasan wajib, histori utuh, mengembalikan seluruh item dan header Bon terkait ke `'unbilled'` secara bersamaan.
+- **`[RECOMMENDATION]` (Belum `DECIDED`):**
+  1. **Invoice Grouping:** 1 Invoice = 1 Cabang (`branch_id` wajib tunggal), multi-Bon & multi-unit kerja diperbolehkan.
+  2. **Multiple Invoices (`TBD-P5-A`):** 1 Cabang boleh memiliki >1 invoice pada bulan yang sama (tanpa `UNIQUE (branch_id, period)`).
+  3. **Invoice Void Minimal (`TBD-11`):** `issued` hanya dapat dibatalkan jika `payment_status === 'unpaid'`, alasan wajib, histori utuh, mengembalikan seluruh item dan header Bon terkait ke `'unbilled'` secara bersamaan.
 
 ### 17.2 Checklist Keputusan yang Sudah Final & yang Masih Membutuhkan Persetujuan Pengguna
 
 | ID | Topik Keputusan | Pilihan / Status Terkini | Status |
 |---|---|---|---|
 | **TBD-04 & TBD-16** | **Whole-Bon Billing vs Partial Billing** | **FINAL (P5.0.3):** Satu Bon wajib ditagihkan utuh ke satu invoice; dilarang memecah sebagian item/kuantitas Bon; multi-Bon & multi-unit dalam 1 cabang diperbolehkan; enum `'partially_billed'` Phase 4 dipertahankan tanpa dipakai di alur normal MVP. | **DECIDED (Whole-Bon Billing — P5.0.3)** |
-| **TBD-07** | **Nomor Invoice & Counter Awal** | Format nomor baku (`INV-YYYYMM-XXXX` vs `Tla./ KSC / XXXX`), periode reset (`YYYYMM` / `YYYY` / `ALL`), serta angka counter awal di `invoice_number_sequences`. | **TBD** |
-| **TBD-P5-B** | **Alt 3B vs Alt 3A (Anti-Double Billing)** | **Alt 3B** (*Lock-on-Issue*, **`[RECOMMENDATION]` MVP P5.0.2**) vs **Alt 3A** (*Exclusive Draft Reservation*). | **TBD** |
+| **TBD-P5-B** | **Alt 3B vs Alt 3A (Anti-Double Billing)** | **FINAL (P5.2.3):** **Alt 3B (*Lock-on-Issue*)** — draft tidak memiliki klaim aktif (`active_sale_item_id = NULL`), klaim dibuat atomik saat issuance (`active_sale_item_id = sale_item_id`), unique constraint `active_sale_item_id` melindungi anti-double billing, konflik menyebabkan rollback penuh, pelepasan hanya via cancellation yang disetujui (`TBD-11`). | **DECIDED (Alt 3B Lock-on-Issue — P5.2.3)** |
+| **TBD-07** | **Penomoran Dokumen Resmi (`TLA/KSC/001`)** | **FINAL & TERIMPLEMENTASI (`02 Des 2026`):** Prefix `TLA/KSC/`, nomor manual 3 digit (`001`–`999`), boleh melompat, unik per tahun kalender (`Januari–Desember`) bersama lintas Nota Tagihan & Surat Pengantar (`document_number_registries`), operasional 2027 mulai `001`, reset tiap tahun baru, immutable (`invoices.document_year` + `uq_invoices_year_number`). | **DECIDED & IMPLEMENTED (`02 Des 2026`)** |
 | **TBD-P5-A** | **Multiple Invoice per Branch/Period** | Mengizinkan >1 invoice per cabang/bulan (`[RECOMMENDATION]`: ya, tanpa unique constraint `branch + period`) vs 1 invoice/cabang/bulan. | **TBD** |
 | **TBD-11** | **Invoice Cancellation Minimal & Re-Billing** | Void invoice `issued` (`unpaid`) dengan alasan & histori utuh untuk melepaskan seluruh item & header Bon terkait ke `'unbilled'` (`[RECOMMENDATION]`: ya) vs menolak void / menunda ke fase berikutnya. | **TBD** |
 | **TBD-08** | **Fee KOP pada Layanan Jasa (Fotocopy)** | Mengikuti snapshot `sale_items` Phase 4 vs memperbolehkan item jasa tanpa Fee KOP / `cooperative_price = NULL` pada Nota Tagihan. | **TBD** |

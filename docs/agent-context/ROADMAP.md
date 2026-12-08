@@ -1,7 +1,7 @@
 # ROADMAP — Peta Jalan Pengembangan KoperasiOps
 
 > **Status Dokumen:** Master Implementation Roadmap (Struktur Resmi 10 Fase)  
-> **Terakhir Diperbarui:** 27 November 2026 (Phase 4 Selesai + UAT Aman; Phase 5 P5.0.3 Whole-Bon Billing Finalized — Menunggu Persetujuan TBD Tersisa)
+> **Terakhir Diperbarui:** 02 Desember 2026 (**Implementasi `TBD-07` Selesai**; Phase 6 `P6.1` & Audit UI/UX Selesai; Berhenti Menunggu Evaluasi)
 > **Aturan Penguncian Scope:** Dilarang menambah modul di luar kesepakatan (seperti Simpan Pinjam) dan dilarang melompat ke fase berikutnya sebelum fase saat ini selesai, diuji, dan disetujui pengguna.
 
 ---
@@ -14,8 +14,8 @@ Phase 1: System Foundation ─────────────────�
 Phase 2: Master Data ───────────────────────────► [COMPLETED / COMMITTED a49f2f7]
 Phase 3: Inventory ─────────────────────────────► [COMPLETED / VERIFIED]
 Phase 4: Sales & Bon ───────────────────────────► [COMPLETED / VERIFIED & UAT AMAN]
-Phase 5: Billing ───────────────────────────────► [DISCOVERY & DESIGN IN PROGRESS (P5.0.3)]
-Phase 6: Document Generator ────────────────────► [NOT STARTED]
+Phase 5: Billing ───────────────────────────────► [COMPLETED / VERIFIED & ACCEPTED]
+Phase 6: Document Generator ────────────────────► [IN PROGRESS — P6.1 NOTA TAGIHAN PDF SELESAI]
 Phase 7: Payment ───────────────────────────────► [NOT STARTED]
 Phase 8: Draft & History ───────────────────────► [NOT STARTED]
 Phase 9: Testing & QA ──────────────────────────► [NOT STARTED]
@@ -95,19 +95,27 @@ Phase 9: Testing & QA ───────────────────�
 ### Phase 5: Billing (Penyusunan Tagihan Bulanan)
 - **Tujuan:** Mengompilasi **Bon secara utuh** (`bon`, `posted`, `unbilled` — `TBD-04/16 DECIDED`) menjadi nota tagihan resmi per cabang penerima dan periode tanpa pemecahan Bon maupun duplikasi penagihan (fokus MVP inti tanpa fitur akuntansi/PDF/pembayaran).
 - **Milestones Rencana:**
-  - [x] **P5.0–P5.0.3: Billing Discovery, Technical Design, MVP Prioritization & Whole-Bon Billing** (`docs/phase5-billing-discovery.md` & `docs/phase5-billing-technical-design.md` memprioritaskan MVP + mengunci aturan **Whole-Bon Billing** `TBD-04`/`TBD-16`; usulan **Alt 3B Lock-on-Issue** dan `TBD-07`/`08`/`11`/`P5-A`/`P5-B` masih **Menunggu Persetujuan Sebelum P5.1**)
-  - [ ] **P5.1:** Additive Migrations & Eloquent Models (`invoice_number_sequences`, `invoices`, `invoice_items` + `sale_id` FK).
-  - [ ] **P5.2:** Core Domain Services (`CandidateQuery`, `FinancialCalculator`, `Draft`, `Issue` Whole-Bon + Alt 3B, `BillingStatusProjector`, `Void` minimal Whole-Bon).
-  - [ ] **P5.3:** FormRequests, Controllers (`InvoiceSaleController` dll.), dan Routes `/billing/*`.
-  - [ ] **P5.4:** Billing UI MVP (Kandidat Bon utuh, Draft, Listing, Detail, HTML Preview, Issue & Void).
-  - [ ] **P5.5:** Integration Acceptance, MySQL `ONLY_FULL_GROUP_BY` Verification, Security Audit, & UAT.
-- **Status:** **DISCOVERY & DESIGN IN PROGRESS (`P5.0.3` Whole-Bon Finalized — Menunggu Persetujuan TBD Tersisa)**
+  - [x] **P5.0–P5.0.3: Billing Discovery, Technical Design, MVP Prioritization & Whole-Bon Billing** (`docs/phase5-billing-discovery.md` & `docs/phase5-billing-technical-design.md` memprioritaskan MVP + mengunci aturan **Whole-Bon Billing** `TBD-04`/`TBD-16`).
+  - [x] **P5.1 & P5.1.1: Additive Migrations, Eloquent Models & MySQL Verification** (`document_number_sequences` shared sequence default `0` untuk pola `Tla./KSC/{nomor}` nota & `TLA/KSC/{nomor}` surat tanpa menebak counter `130`, `invoices`, `invoice_items` + `sale_id` FK & `active_sale_item_id` nullable unique; model `DocumentNumberSequence`, `Invoice`, `InvoiceItem`; `InvoiceSchemaTest` 13 tests/116 assertions PASS).
+  - [x] **P5.2.1–P5.2.3: Core Domain Services (Candidate, Draft & Lock-on-Issue Issuance) + MySQL Acceptance:** `InvoiceCandidateQueryService`, `InvoiceFinancialCalculator`, `InvoiceDraftService`, `DocumentNumberService`, `SaleBillingStatusProjector`, `InvoiceIssuanceService`; **`TBD-P5-B` (`Alt 3B Lock-on-Issue`) DECIDED**; uji langsung MySQL `koperasi_ops` (`ONLY_FULL_GROUP_BY` aktif + uji race 2 koneksi independen) PASS; total suite **351 tests / 2.351 assertions PASS**. *(Catatan: `InvoiceCancellationService` menunggu persetujuan `TBD-11`; `TBD-07` masih terbuka).*
+  - [x] **P5.3: Billing HTTP Boundary:** 7 FormRequests (strict tanggal, Whole-Bon `sale_ids`, pelarangan `sequence_key`/`sequence_period` & field kalkulasi/siklus hidup), 4 Controllers (`InvoiceCandidateController`, `InvoiceController`, `InvoiceSaleController`, `InvoiceIssuanceController`), serta 12 rute `billing.*` terproteksi `auth`.
+  - [x] **P5.4: Billing UI MVP (Minimalis):** Blade, Tailwind CSS 4 & Vanilla JS untuk halaman Kandidat Tagihan, Daftar Invoice (`draft`/`issued`/`cancelled`), Buat/Edit Draft (attach/detach Bon utuh, preservasi snapshot & `NULL` sebagai `—`), Detail Invoice + HTML Preview internal, notice sequence `TBD-07`, serta penguncian status non-draft.
+  - [x] **P5.5: Integration Acceptance, MySQL `ONLY_FULL_GROUP_BY`, Security Audit & Acceptance:** `BillingIntegrationAcceptanceTest`, uji MySQL langsung (`ONLY_FULL_GROUP_BY`, rollback, nullable snapshot, race 2 koneksi independen), security audit HTTP/model, total suite Billing **51 tests / 660 assertions PASS**, dan **UAT Phase 5 dinyatakan oke/accepted oleh pengguna**. *(Blocker `TBD-07`, `TBD-08`, `TBD-11`, `TBD-P5-A` tetap terbuka hingga keputusan resmi).*
+- **Status:** **COMPLETED & ACCEPTED BY USER (`P5.1–P5.5`)**
 
 ---
 
 ### Phase 6: Document Generator (Penerbitan Dokumen Resmi PDF)
-- **Tujuan:** Menghasilkan dokumen cetak resmi dalam format PDF dengan tata letak presisi sesuai bukti dokumen stakeholder.
-- **Status:** **NOT STARTED**
+- **Tujuan:** Menghasilkan dokumen cetak resmi dalam format PDF (Nota Tagihan, Surat Pengantar, dan evaluasi Kartu Persediaan) dari data transaksi Billing/Inventory tanpa mengarang parameter legal/konfigurasi (`TBD`).
+- **Milestones Rencana:**
+  - [x] **P6.0: Discovery, Audit Referensi & Technical Design:** Audit dokumentasi vs implementasi, inspeksi 7 bukti foto Nota/Surat & 3 PDF Kartu Stok, analisis 13 dimensi dokumen, evaluasi runtime (`ext-gd` non-aktif di `php -m`), serta penyusunan `docs/phase6-document-generator-discovery.md` & `docs/phase6-document-generator-technical-design.md`.
+  - [x] **P6.1: PDF Nota Tagihan Standar (Internal Baseline Stakeholder):** Pemasangan `barryvdh/laravel-dompdf` (`v3.1.2`), implementasi `IndonesianTerbilangFormatter`, `InvoicePdfDataBuilder`, `InvoicePdfController`, rute `billing.invoices.pdf` (`auth`), template A4 Landscape (`Harga BNI`, `Harga Koperasi`, `Fee KOP`, `Unit Kerja` per item, area pengesahan manual tanpa logo/nama pejabat), dan full regression suite **377 tests / 2.859 assertions PASS**.
+  - [x] **Cross-Phase UI/UX & Operational Polish Audit (`UIX.0` — Read-Only):** Penyusunan `docs/ui-ux-audit.md` (inventaris 94 route, 52 Blade, 8 JS, 11 temuan `F-01`–`F-11`, standar desain konsisten, dan antrean `UIX.1`–`UIX.6` menunggu persetujuan pengguna).
+  - [x] **Decision Update & Impact Analysis `TBD-07` (`DECIDED` 02 Desember 2026):** Penetapan aturan manual numbering `TLA/KSC/001`–`999` berperiode Jan–Des bersama Nota & Surat Pengantar, audit dampak `P5.1–P6.1`, serta rancangan additive (`document_number_registries` + `invoices.document_year`) di `docs/tbd-07-impact-analysis.md` (tanpa mengubah kode/DB).
+  - [x] **Implementasi Penyesuaian `TBD-07` (02 Desember 2026 — Billing Enhancement & Kesiapan Operasional 2027):** Migration additive `document_number_registries` & `invoices.document_year` (`uq_invoices_year_number`), backfill 2026 (`122–125, 127–129` tanpa `126`), `DocumentNumberService::claimManualNumber()` (`TLA/KSC/001`–`999`, manual, boleh melompat, reset tahunan Jan–Des mulai `001` pada 2027), integrasi `InvoiceIssuanceService`, modal manual `show.blade.php` + `billing-ui.js`, kompatibel penuh PDF `P6.1`, SQLite **`384 tests / 3.032 assertions PASS`**, & MySQL terisolasi race 2 koneksi PASS (`koperasi_ops` utuh).
+  - [ ] **`UIX.1`–`UIX.6` (Operational UI/UX Polish — Menunggu Evaluasi Pengguna):** Penyeragaman layout/navigasi, pembaruan Dashboard, perbaikan raw LaTeX opname, guard prasyarat & lokalisasi terminologi lintas Phase 1–6.
+  - [ ] **P6.2+ (Future Scope Ditunda — Menunggu Evaluasi P6.1 & Keputusan `TBD` Tersisa):** Surat Pengantar PDF (`TLA/KSC/001`–`999` via registry bersama `TBD-07 DECIDED`), variasi nota eksternal BNI (`TBD-P6-A`), Kartu Persediaan PDF (`TBD-P6-C`), arsip PDF permanen, dan konfigurasi rekening/pejabat (`TBD-17/18`).
+- **Status:** **IN PROGRESS (`TBD-07` Selesai, `P6.1` Menunggu Evaluasi, `UIX.0` Selesai — Berhenti Menunggu Evaluasi)**
 
 ---
 
